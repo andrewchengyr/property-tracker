@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-16T00:01:49Z",
+  "generated_at": "2026-11-23T00:56:19Z",
   "properties": [
     {
       "id": "hdb-1-beach-rd-5-room-adjoined-flat",
@@ -950,6 +950,46 @@
       "model": "Standard",
       "latest_psf": 770.4,
       "txn_count": 18
+    },
+    {
+      "id": "hdb-1-tg-pagar-plaza-5-room-adjoined-flat",
+      "name": "1 TG PAGAR PLAZA",
+      "source": "HDB",
+      "type": "5 ROOM",
+      "segment": "CENTRAL AREA",
+      "address": "1 TG PAGAR PLAZA",
+      "district_town": "CENTRAL AREA",
+      "lat": null,
+      "lng": null,
+      "txns": [
+        {
+          "date": "2026-11-01",
+          "price": 1150000.0,
+          "area_sqft": 1388.5,
+          "psf": 828.2,
+          "storey": "07 TO 09"
+        }
+      ],
+      "tenure_label": "99-year leasehold",
+      "lease_start": 1977,
+      "lease_years": 99,
+      "flat_model": "Adjoined flat",
+      "top_year": 1977,
+      "rents": [
+        {
+          "date": "2024-04-01",
+          "psf": 4.501,
+          "n": 1
+        },
+        {
+          "date": "2026-06-01",
+          "psf": 3.241,
+          "n": 1
+        }
+      ],
+      "model": "Adjoined flat",
+      "latest_psf": 828.2,
+      "txn_count": 1
     },
     {
       "id": "hdb-1-toh-yi-dr-5-room-improved",
@@ -5219,6 +5259,13 @@
           "area_sqft": 1248.6,
           "psf": 648.7,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 843000.0,
+          "area_sqft": 1248.6,
+          "psf": 675.1,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -5259,8 +5306,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 648.7,
-      "txn_count": 8
+      "latest_psf": 675.1,
+      "txn_count": 9
     },
     {
       "id": "hdb-104b-depot-rd-5-room-improved",
@@ -9099,6 +9146,41 @@
       "model": "Improved",
       "latest_psf": 676.0,
       "txn_count": 4
+    },
+    {
+      "id": "hdb-109a-bidadari-pk-dr-5-room-improved",
+      "name": "109A BIDADARI PK DR",
+      "source": "HDB",
+      "type": "5 ROOM",
+      "segment": "TOA PAYOH",
+      "address": "109A BIDADARI PK DR",
+      "district_town": "TOA PAYOH",
+      "lat": null,
+      "lng": null,
+      "txns": [
+        {
+          "date": "2026-11-01",
+          "price": 1468888.0,
+          "area_sqft": 1216.3,
+          "psf": 1207.7,
+          "storey": "04 TO 06"
+        }
+      ],
+      "tenure_label": "99-year leasehold",
+      "lease_start": 2021,
+      "lease_years": 99,
+      "flat_model": "Improved",
+      "top_year": 2021,
+      "rents": [
+        {
+          "date": "2025-07-01",
+          "psf": 4.029,
+          "n": 1
+        }
+      ],
+      "model": "Improved",
+      "latest_psf": 1207.7,
+      "txn_count": 1
     },
     {
       "id": "hdb-109a-depot-rd-5-room-improved",
@@ -25178,6 +25260,13 @@
           "area_sqft": 1474.7,
           "psf": 854.4,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1280000.0,
+          "area_sqft": 1474.7,
+          "psf": 868.0,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -25198,8 +25287,8 @@
         }
       ],
       "model": "Model A",
-      "latest_psf": 854.4,
-      "txn_count": 2
+      "latest_psf": 868.0,
+      "txn_count": 3
     },
     {
       "id": "hdb-125-potong-pasir-ave-1-executive-maisonette",
@@ -28881,6 +28970,13 @@
           "area_sqft": 1173.3,
           "psf": 825.0,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 955000.0,
+          "area_sqft": 1184.0,
+          "psf": 806.6,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -29001,8 +29097,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 825.0,
-      "txn_count": 14
+      "latest_psf": 806.6,
+      "txn_count": 15
     },
     {
       "id": "hdb-13-ghim-moh-rd-5-room-standard",
@@ -30864,6 +30960,13 @@
           "area_sqft": 1302.4,
           "psf": 967.4,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1360000.0,
+          "area_sqft": 1302.4,
+          "psf": 1044.2,
+          "storey": "13 TO 15"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -30874,113 +30977,113 @@
       "rents": [
         {
           "date": "2021-01-01",
-          "psf": 2.007,
+          "psf": 2.056,
           "n": 1
         },
         {
           "date": "2021-02-01",
-          "psf": 2.304,
+          "psf": 2.361,
           "n": 1
         },
         {
           "date": "2021-04-01",
-          "psf": 2.415,
+          "psf": 2.475,
           "n": 1
         },
         {
           "date": "2021-05-01",
-          "psf": 2.267,
+          "psf": 2.323,
           "n": 1
         },
         {
           "date": "2021-10-01",
-          "psf": 2.193,
+          "psf": 2.246,
           "n": 1
         },
         {
           "date": "2021-12-01",
-          "psf": 2.49,
+          "psf": 2.551,
           "n": 1
         },
         {
           "date": "2022-04-01",
-          "psf": 2.415,
+          "psf": 2.475,
           "n": 1
         },
         {
           "date": "2022-05-01",
-          "psf": 2.378,
+          "psf": 2.437,
           "n": 1
         },
         {
           "date": "2023-03-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 1
         },
         {
           "date": "2023-05-01",
-          "psf": 3.345,
+          "psf": 3.427,
           "n": 1
         },
         {
           "date": "2023-10-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 1
         },
         {
           "date": "2024-03-01",
-          "psf": 2.787,
+          "psf": 2.856,
           "n": 2
         },
         {
           "date": "2024-05-01",
-          "psf": 3.419,
+          "psf": 3.503,
           "n": 1
         },
         {
           "date": "2024-06-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 3
         },
         {
           "date": "2025-04-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2025-05-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2025-06-01",
-          "psf": 3.27,
+          "psf": 3.351,
           "n": 1
         },
         {
           "date": "2025-12-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2026-03-01",
-          "psf": 2.899,
+          "psf": 2.97,
           "n": 1
         },
         {
           "date": "2026-06-01",
-          "psf": 3.567,
+          "psf": 3.655,
           "n": 1
         },
         {
           "date": "2026-09-01",
-          "psf": 3.939,
+          "psf": 4.036,
           "n": 1
         }
       ],
       "model": "Improved",
-      "latest_psf": 967.4,
-      "txn_count": 6
+      "latest_psf": 1044.2,
+      "txn_count": 7
     },
     {
       "id": "hdb-131-clarence-lane-5-room-model-a",
@@ -31016,107 +31119,107 @@
       "rents": [
         {
           "date": "2021-01-01",
-          "psf": 2.007,
+          "psf": 2.056,
           "n": 1
         },
         {
           "date": "2021-02-01",
-          "psf": 2.304,
+          "psf": 2.361,
           "n": 1
         },
         {
           "date": "2021-04-01",
-          "psf": 2.415,
+          "psf": 2.475,
           "n": 1
         },
         {
           "date": "2021-05-01",
-          "psf": 2.267,
+          "psf": 2.323,
           "n": 1
         },
         {
           "date": "2021-10-01",
-          "psf": 2.193,
+          "psf": 2.246,
           "n": 1
         },
         {
           "date": "2021-12-01",
-          "psf": 2.49,
+          "psf": 2.551,
           "n": 1
         },
         {
           "date": "2022-04-01",
-          "psf": 2.415,
+          "psf": 2.475,
           "n": 1
         },
         {
           "date": "2022-05-01",
-          "psf": 2.378,
+          "psf": 2.437,
           "n": 1
         },
         {
           "date": "2023-03-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 1
         },
         {
           "date": "2023-05-01",
-          "psf": 3.345,
+          "psf": 3.427,
           "n": 1
         },
         {
           "date": "2023-10-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 1
         },
         {
           "date": "2024-03-01",
-          "psf": 2.787,
+          "psf": 2.856,
           "n": 2
         },
         {
           "date": "2024-05-01",
-          "psf": 3.419,
+          "psf": 3.503,
           "n": 1
         },
         {
           "date": "2024-06-01",
-          "psf": 3.196,
+          "psf": 3.274,
           "n": 3
         },
         {
           "date": "2025-04-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2025-05-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2025-06-01",
-          "psf": 3.27,
+          "psf": 3.351,
           "n": 1
         },
         {
           "date": "2025-12-01",
-          "psf": 3.493,
+          "psf": 3.579,
           "n": 1
         },
         {
           "date": "2026-03-01",
-          "psf": 2.899,
+          "psf": 2.97,
           "n": 1
         },
         {
           "date": "2026-06-01",
-          "psf": 3.567,
+          "psf": 3.655,
           "n": 1
         },
         {
           "date": "2026-09-01",
-          "psf": 3.939,
+          "psf": 4.036,
           "n": 1
         }
       ],
@@ -33082,6 +33185,13 @@
           "area_sqft": 1313.2,
           "psf": 559.7,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 780000.0,
+          "area_sqft": 1313.2,
+          "psf": 594.0,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -33127,8 +33237,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 559.7,
-      "txn_count": 7
+      "latest_psf": 594.0,
+      "txn_count": 8
     },
     {
       "id": "hdb-134-bishan-st-12-executive-maisonette",
@@ -37052,6 +37162,13 @@
           "area_sqft": 1216.3,
           "psf": 1142.8,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1360000.0,
+          "area_sqft": 1259.4,
+          "psf": 1079.9,
+          "storey": "22 TO 24"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -37217,8 +37334,8 @@
         }
       ],
       "model": "DBSS",
-      "latest_psf": 1142.8,
-      "txn_count": 79
+      "latest_psf": 1111.3,
+      "txn_count": 80
     },
     {
       "id": "hdb-139-bishan-st-12-5-room-improved",
@@ -43593,6 +43710,13 @@
           "area_sqft": 1184.0,
           "psf": 1071.7,
           "storey": "31 TO 33"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1285000.0,
+          "area_sqft": 1184.0,
+          "psf": 1085.3,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -43663,8 +43787,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 1071.7,
-      "txn_count": 13
+      "latest_psf": 1085.3,
+      "txn_count": 14
     },
     {
       "id": "hdb-145-mei-ling-st-5-room-improved",
@@ -47715,6 +47839,13 @@
           "area_sqft": 1302.4,
           "psf": 748.6,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 900000.0,
+          "area_sqft": 1291.7,
+          "psf": 696.8,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -47765,8 +47896,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 748.6,
-      "txn_count": 22
+      "latest_psf": 696.8,
+      "txn_count": 23
     },
     {
       "id": "hdb-14a-telok-blangah-cres-5-room-improved",
@@ -57156,6 +57287,13 @@
           "area_sqft": 1151.7,
           "psf": 842.2,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 950000.0,
+          "area_sqft": 1184.0,
+          "psf": 802.4,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -57166,38 +57304,38 @@
       "rents": [
         {
           "date": "2021-07-01",
-          "psf": 2.171,
+          "psf": 2.111,
           "n": 1
         },
         {
           "date": "2024-01-01",
-          "psf": 3.126,
+          "psf": 3.04,
           "n": 1
         },
         {
           "date": "2024-05-01",
-          "psf": 3.473,
+          "psf": 3.378,
           "n": 1
         },
         {
           "date": "2025-01-01",
-          "psf": 3.386,
+          "psf": 3.294,
           "n": 1
         },
         {
           "date": "2025-04-01",
-          "psf": 3.473,
+          "psf": 3.378,
           "n": 1
         },
         {
           "date": "2026-04-01",
-          "psf": 3.473,
+          "psf": 3.378,
           "n": 1
         }
       ],
       "model": "DBSS",
-      "latest_psf": 842.2,
-      "txn_count": 7
+      "latest_psf": 802.4,
+      "txn_count": 8
     },
     {
       "id": "hdb-167d-simei-lane-5-room-dbss",
@@ -67287,6 +67425,13 @@
           "area_sqft": 1151.7,
           "psf": 1337.1,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1520000.0,
+          "area_sqft": 1151.7,
+          "psf": 1319.8,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -67382,8 +67527,8 @@
         }
       ],
       "model": "Type S2",
-      "latest_psf": 1337.1,
-      "txn_count": 30
+      "latest_psf": 1319.8,
+      "txn_count": 31
     },
     {
       "id": "hdb-1e-cantonment-rd-5-room-type-s2",
@@ -72008,6 +72153,13 @@
           "area_sqft": 1270.1,
           "psf": 675.5,
           "storey": "16 TO 18"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 780000.0,
+          "area_sqft": 1270.1,
+          "psf": 614.1,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -72113,8 +72265,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 675.5,
-      "txn_count": 18
+      "latest_psf": 614.1,
+      "txn_count": 19
     },
     {
       "id": "hdb-21-telok-blangah-cres-5-room-adjoined-flat",
@@ -75523,6 +75675,13 @@
           "area_sqft": 1270.1,
           "psf": 574.7,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 880000.0,
+          "area_sqft": 1270.1,
+          "psf": 692.8,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -75593,8 +75752,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 574.7,
-      "txn_count": 16
+      "latest_psf": 692.8,
+      "txn_count": 17
     },
     {
       "id": "hdb-220-bishan-st-23-5-room-model-a",
@@ -76564,6 +76723,13 @@
           "area_sqft": 1259.4,
           "psf": 514.5,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 685000.0,
+          "area_sqft": 1227.1,
+          "psf": 558.2,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -76614,8 +76780,8 @@
         }
       ],
       "model": "Standard",
-      "latest_psf": 514.5,
-      "txn_count": 22
+      "latest_psf": 558.2,
+      "txn_count": 23
     },
     {
       "id": "hdb-223-simei-st-4-5-room-improved",
@@ -79672,6 +79838,13 @@
           "area_sqft": 1259.4,
           "psf": 439.1,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 630000.0,
+          "area_sqft": 1259.4,
+          "psf": 500.2,
+          "storey": "13 TO 15"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -79777,8 +79950,8 @@
         }
       ],
       "model": "Standard",
-      "latest_psf": 439.1,
-      "txn_count": 18
+      "latest_psf": 500.2,
+      "txn_count": 19
     },
     {
       "id": "hdb-230-simei-st-4-5-room-improved",
@@ -80638,6 +80811,13 @@
           "area_sqft": 1614.6,
           "psf": 599.5,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1102888.0,
+          "area_sqft": 1614.6,
+          "psf": 683.1,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -80653,8 +80833,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 599.5,
-      "txn_count": 11
+      "latest_psf": 683.1,
+      "txn_count": 12
     },
     {
       "id": "hdb-230g-tampines-st-21-executive-apartment",
@@ -89291,6 +89471,13 @@
           "area_sqft": 1625.3,
           "psf": 775.2,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1330000.0,
+          "area_sqft": 1593.1,
+          "psf": 834.9,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -89326,8 +89513,8 @@
         }
       ],
       "model": "Maisonette",
-      "latest_psf": 775.2,
-      "txn_count": 23
+      "latest_psf": 834.9,
+      "txn_count": 24
     },
     {
       "id": "hdb-257-bishan-st-22-executive-apartment",
@@ -100644,6 +100831,13 @@
           "area_sqft": 1259.4,
           "psf": 913.1,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 800000.0,
+          "area_sqft": 1291.7,
+          "psf": 619.4,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -100739,8 +100933,8 @@
         }
       ],
       "model": "Standard",
-      "latest_psf": 913.1,
-      "txn_count": 20
+      "latest_psf": 619.4,
+      "txn_count": 21
     },
     {
       "id": "hdb-3-pine-cl-5-room-improved",
@@ -107171,6 +107365,13 @@
           "area_sqft": 1603.8,
           "psf": 579.9,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 970000.0,
+          "area_sqft": 1582.3,
+          "psf": 613.0,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -107271,8 +107472,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 579.9,
-      "txn_count": 10
+      "latest_psf": 613.0,
+      "txn_count": 11
     },
     {
       "id": "hdb-329-tampines-st-32-executive-maisonette",
@@ -108243,6 +108444,13 @@
           "area_sqft": 1636.1,
           "psf": 385.1,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 968000.0,
+          "area_sqft": 1636.1,
+          "psf": 591.6,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -108252,8 +108460,8 @@
       "top_year": 1986,
       "rents": [],
       "model": "Maisonette",
-      "latest_psf": 385.1,
-      "txn_count": 3
+      "latest_psf": 591.6,
+      "txn_count": 4
     },
     {
       "id": "hdb-332-tampines-st-32-executive-apartment",
@@ -119057,6 +119265,13 @@
           "area_sqft": 1367.0,
           "psf": 556.0,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 718888.0,
+          "area_sqft": 1356.2,
+          "psf": 530.1,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -119122,8 +119337,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 556.0,
-      "txn_count": 13
+      "latest_psf": 530.1,
+      "txn_count": 14
     },
     {
       "id": "hdb-389-tampines-st-32-5-room-improved",
@@ -125338,6 +125553,13 @@
           "area_sqft": 1324.0,
           "psf": 416.2,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 760000.0,
+          "area_sqft": 1324.0,
+          "psf": 574.0,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -125347,8 +125569,8 @@
       "top_year": 1985,
       "rents": [],
       "model": "Improved",
-      "latest_psf": 416.2,
-      "txn_count": 1
+      "latest_psf": 574.0,
+      "txn_count": 2
     },
     {
       "id": "hdb-42-circuit-rd-5-room-improved",
@@ -130284,6 +130506,13 @@
           "area_sqft": 1291.7,
           "psf": 758.7,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1020000.0,
+          "area_sqft": 1345.5,
+          "psf": 758.1,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -130344,8 +130573,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 758.7,
-      "txn_count": 15
+      "latest_psf": 758.4,
+      "txn_count": 16
     },
     {
       "id": "hdb-447-bright-hill-dr-executive-maisonette",
@@ -130500,6 +130729,13 @@
           "area_sqft": 1324.0,
           "psf": 642.0,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 820000.0,
+          "area_sqft": 1324.0,
+          "psf": 619.4,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -130530,8 +130766,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 642.0,
-      "txn_count": 3
+      "latest_psf": 619.4,
+      "txn_count": 4
     },
     {
       "id": "hdb-449-sin-ming-ave-executive-maisonette",
@@ -135025,6 +135261,13 @@
           "area_sqft": 1291.7,
           "psf": 677.4,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1208888.0,
+          "area_sqft": 1496.2,
+          "psf": 808.0,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -135034,8 +135277,8 @@
       "top_year": 1978,
       "rents": [],
       "model": "Adjoined flat",
-      "latest_psf": 677.4,
-      "txn_count": 1
+      "latest_psf": 808.0,
+      "txn_count": 2
     },
     {
       "id": "hdb-47-jln-tiga-5-room-improved",
@@ -140972,6 +141215,13 @@
           "area_sqft": 1313.2,
           "psf": 581.0,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 800000.0,
+          "area_sqft": 1345.5,
+          "psf": 594.6,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -141067,8 +141317,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 581.0,
-      "txn_count": 17
+      "latest_psf": 594.6,
+      "txn_count": 18
     },
     {
       "id": "hdb-491h-tampines-st-45-5-room-improved",
@@ -142202,6 +142452,13 @@
           "area_sqft": 1313.2,
           "psf": 554.4,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 730000.0,
+          "area_sqft": 1334.7,
+          "psf": 546.9,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -142267,8 +142524,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 554.4,
-      "txn_count": 16
+      "latest_psf": 546.9,
+      "txn_count": 17
     },
     {
       "id": "hdb-493e-tampines-st-43-5-room-improved",
@@ -147619,6 +147876,13 @@
           "area_sqft": 1334.7,
           "psf": 561.9,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 718000.0,
+          "area_sqft": 1334.7,
+          "psf": 537.9,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -147629,43 +147893,43 @@
       "rents": [
         {
           "date": "2021-04-01",
-          "psf": 1.412,
+          "psf": 1.424,
           "n": 1
         },
         {
           "date": "2021-12-01",
-          "psf": 1.932,
+          "psf": 1.948,
           "n": 1
         },
         {
           "date": "2023-05-01",
-          "psf": 2.193,
+          "psf": 2.21,
           "n": 1
         },
         {
           "date": "2023-12-01",
-          "psf": 2.193,
+          "psf": 2.21,
           "n": 1
         },
         {
           "date": "2025-05-01",
-          "psf": 2.23,
+          "psf": 2.248,
           "n": 1
         },
         {
           "date": "2025-12-01",
-          "psf": 2.23,
+          "psf": 2.248,
           "n": 1
         },
         {
           "date": "2026-05-01",
-          "psf": 2.23,
+          "psf": 2.248,
           "n": 1
         }
       ],
       "model": "Premium Apartment",
-      "latest_psf": 561.9,
-      "txn_count": 6
+      "latest_psf": 537.9,
+      "txn_count": 7
     },
     {
       "id": "hdb-498h-tampines-st-45-executive-premium-apartment",
@@ -155100,6 +155364,13 @@
           "area_sqft": 1162.5,
           "psf": 918.7,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1075000.0,
+          "area_sqft": 1162.5,
+          "psf": 924.7,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -155190,8 +155461,8 @@
         }
       ],
       "model": "DBSS",
-      "latest_psf": 911.0,
-      "txn_count": 20
+      "latest_psf": 924.7,
+      "txn_count": 21
     },
     {
       "id": "hdb-52-lengkok-bahru-5-room-improved",
@@ -158949,6 +159220,20 @@
           "area_sqft": 1367.0,
           "psf": 651.0,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 925000.0,
+          "area_sqft": 1313.2,
+          "psf": 704.4,
+          "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 938000.0,
+          "area_sqft": 1291.7,
+          "psf": 726.2,
+          "storey": "25 TO 27"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -159084,8 +159369,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 651.0,
-      "txn_count": 18
+      "latest_psf": 715.3,
+      "txn_count": 20
     },
     {
       "id": "hdb-54-lengkok-bahru-5-room-improved",
@@ -164371,6 +164656,13 @@
           "area_sqft": 1205.6,
           "psf": 760.6,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 880000.0,
+          "area_sqft": 1205.6,
+          "psf": 730.0,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -164386,8 +164678,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 760.6,
-      "txn_count": 4
+      "latest_psf": 730.0,
+      "txn_count": 5
     },
     {
       "id": "hdb-608a-tampines-nth-dr-1-5-room-improved",
@@ -166234,6 +166526,13 @@
           "area_sqft": 1216.3,
           "psf": 771.3,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 928500.0,
+          "area_sqft": 1216.3,
+          "psf": 763.4,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -166249,8 +166548,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 771.3,
-      "txn_count": 7
+      "latest_psf": 767.3,
+      "txn_count": 8
     },
     {
       "id": "hdb-618b-tampines-st-61-5-room-improved",
@@ -166724,6 +167023,13 @@
           "area_sqft": 1291.7,
           "psf": 774.2,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1170000.0,
+          "area_sqft": 1291.7,
+          "psf": 905.8,
+          "storey": "22 TO 24"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -166814,8 +167120,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 774.2,
-      "txn_count": 14
+      "latest_psf": 905.8,
+      "txn_count": 15
     },
     {
       "id": "hdb-620a-tampines-st-61-5-room-improved",
@@ -166876,6 +167182,13 @@
           "area_sqft": 1216.3,
           "psf": 723.5,
           "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 850000.0,
+          "area_sqft": 1216.3,
+          "psf": 698.8,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -166885,8 +167198,8 @@
       "top_year": 2021,
       "rents": [],
       "model": "Improved",
-      "latest_psf": 696.8,
-      "txn_count": 7
+      "latest_psf": 698.8,
+      "txn_count": 8
     },
     {
       "id": "hdb-620b-tampines-st-61-5-room-improved",
@@ -167018,6 +167331,13 @@
           "area_sqft": 1216.3,
           "psf": 863.3,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 985000.0,
+          "area_sqft": 1216.3,
+          "psf": 809.8,
+          "storey": "07 TO 09"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -167027,8 +167347,8 @@
       "top_year": 2022,
       "rents": [],
       "model": "Improved",
-      "latest_psf": 863.3,
-      "txn_count": 7
+      "latest_psf": 836.5,
+      "txn_count": 8
     },
     {
       "id": "hdb-622b-tampines-ave-12-5-room-improved",
@@ -167076,6 +167396,70 @@
       "model": "Improved",
       "latest_psf": 770.0,
       "txn_count": 2
+    },
+    {
+      "id": "hdb-626a-tampines-st-61-5-room-improved",
+      "name": "626A TAMPINES ST 61",
+      "source": "HDB",
+      "type": "5 ROOM",
+      "segment": "TAMPINES",
+      "address": "626A TAMPINES ST 61",
+      "district_town": "TAMPINES",
+      "lat": null,
+      "lng": null,
+      "txns": [
+        {
+          "date": "2026-11-01",
+          "price": 985000.0,
+          "area_sqft": 1216.3,
+          "psf": 809.8,
+          "storey": "10 TO 12"
+        }
+      ],
+      "tenure_label": "99-year leasehold",
+      "lease_start": 2022,
+      "lease_years": 99,
+      "flat_model": "Improved",
+      "top_year": 2022,
+      "rents": [
+        {
+          "date": "2022-01-01",
+          "psf": 2.466,
+          "n": 1
+        }
+      ],
+      "model": "Improved",
+      "latest_psf": 809.8,
+      "txn_count": 1
+    },
+    {
+      "id": "hdb-627a-tampines-st-61-5-room-improved",
+      "name": "627A TAMPINES ST 61",
+      "source": "HDB",
+      "type": "5 ROOM",
+      "segment": "TAMPINES",
+      "address": "627A TAMPINES ST 61",
+      "district_town": "TAMPINES",
+      "lat": null,
+      "lng": null,
+      "txns": [
+        {
+          "date": "2026-11-01",
+          "price": 980000.0,
+          "area_sqft": 1248.6,
+          "psf": 784.9,
+          "storey": "04 TO 06"
+        }
+      ],
+      "tenure_label": "99-year leasehold",
+      "lease_start": 2022,
+      "lease_years": 99,
+      "flat_model": "Improved",
+      "top_year": 2022,
+      "rents": [],
+      "model": "Improved",
+      "latest_psf": 784.9,
+      "txn_count": 1
     },
     {
       "id": "hdb-627b-tampines-st-61-5-room-improved",
@@ -171921,6 +172305,13 @@
           "area_sqft": 1184.0,
           "psf": 1130.0,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1338888.0,
+          "area_sqft": 1194.8,
+          "psf": 1120.6,
+          "storey": "16 TO 18"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -172046,8 +172437,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 1130.0,
-      "txn_count": 24
+      "latest_psf": 1120.6,
+      "txn_count": 25
     },
     {
       "id": "hdb-7-toh-yi-dr-executive-maisonette",
@@ -173143,6 +173534,20 @@
           "area_sqft": 1291.7,
           "psf": 588.4,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 790000.0,
+          "area_sqft": 1291.7,
+          "psf": 611.6,
+          "storey": "07 TO 09"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 960000.0,
+          "area_sqft": 1291.7,
+          "psf": 743.2,
+          "storey": "16 TO 18"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -173258,8 +173663,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 588.4,
-      "txn_count": 16
+      "latest_psf": 677.4,
+      "txn_count": 18
     },
     {
       "id": "hdb-707-tampines-st-71-5-room-improved",
@@ -175652,6 +176057,13 @@
           "area_sqft": 1259.4,
           "psf": 613.0,
           "storey": "13 TO 15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 808000.0,
+          "area_sqft": 1259.4,
+          "psf": 641.6,
+          "storey": "16 TO 18"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -175737,8 +176149,8 @@
         }
       ],
       "model": "Standard",
-      "latest_psf": 613.0,
-      "txn_count": 17
+      "latest_psf": 641.6,
+      "txn_count": 18
     },
     {
       "id": "hdb-720-tampines-st-72-5-room-improved",
@@ -176504,6 +176916,13 @@
           "area_sqft": 1291.7,
           "psf": 548.1,
           "storey": "01 TO 03"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 810000.0,
+          "area_sqft": 1291.7,
+          "psf": 627.1,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -176539,8 +176958,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 548.1,
-      "txn_count": 21
+      "latest_psf": 627.1,
+      "txn_count": 22
     },
     {
       "id": "hdb-724-tampines-st-71-5-room-improved",
@@ -187402,6 +187821,13 @@
           "area_sqft": 1302.4,
           "psf": 602.7,
           "storey": "10 TO 12"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 805000.0,
+          "area_sqft": 1302.4,
+          "psf": 618.1,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -187492,8 +187918,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 602.7,
-      "txn_count": 25
+      "latest_psf": 618.1,
+      "txn_count": 26
     },
     {
       "id": "hdb-816-jellicoe-rd-5-room-improved",
@@ -193394,6 +193820,13 @@
           "area_sqft": 1313.2,
           "psf": 582.5,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 800000.0,
+          "area_sqft": 1313.2,
+          "psf": 609.2,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -193499,8 +193932,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 582.5,
-      "txn_count": 13
+      "latest_psf": 609.2,
+      "txn_count": 14
     },
     {
       "id": "hdb-856b-tampines-st-82-executive-apartment",
@@ -200047,6 +200480,13 @@
           "area_sqft": 1216.3,
           "psf": 748.2,
           "storey": "16 TO 18"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 892000.0,
+          "area_sqft": 1227.1,
+          "psf": 726.9,
+          "storey": "10 TO 12"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -200072,8 +200512,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 748.2,
-      "txn_count": 16
+      "latest_psf": 726.9,
+      "txn_count": 17
     },
     {
       "id": "hdb-871c-tampines-st-86-5-room-improved",
@@ -202166,6 +202606,13 @@
           "area_sqft": 1184.0,
           "psf": 827.7,
           "storey": "19 TO 21"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 830000.0,
+          "area_sqft": 1216.3,
+          "psf": 682.4,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -202291,8 +202738,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 827.7,
-      "txn_count": 17
+      "latest_psf": 682.4,
+      "txn_count": 18
     },
     {
       "id": "hdb-880-tampines-ave-8-5-room-improved",
@@ -208188,6 +208635,13 @@
           "area_sqft": 1151.7,
           "psf": 1046.2,
           "storey": "04 TO 06"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 900000.0,
+          "area_sqft": 1151.7,
+          "psf": 781.4,
+          "storey": "01 TO 03"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -208313,8 +208767,8 @@
         }
       ],
       "model": "DBSS",
-      "latest_psf": 1174.2,
-      "txn_count": 75
+      "latest_psf": 781.4,
+      "txn_count": 76
     },
     {
       "id": "hdb-9-cantonment-cl-5-room-improved",
@@ -213666,6 +214120,13 @@
           "area_sqft": 1216.3,
           "psf": 1151.0,
           "storey": "22 TO 24"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1420000.0,
+          "area_sqft": 1216.3,
+          "psf": 1167.5,
+          "storey": "04 TO 06"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -213731,8 +214192,8 @@
         }
       ],
       "model": "Improved",
-      "latest_psf": 1151.0,
-      "txn_count": 5
+      "latest_psf": 1167.5,
+      "txn_count": 6
     },
     {
       "id": "hdb-96-dawson-rd-5-room-premium-apartment",
@@ -217151,6 +217612,13 @@
           "area_sqft": 462.9,
           "psf": 1879.7,
           "storey": "01-05"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 832888.0,
+          "area_sqft": 462.9,
+          "psf": 1799.5,
+          "storey": "01-05"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -217225,8 +217693,8 @@
         }
       ],
       "model": "Condominium",
-      "latest_psf": 1969.1,
-      "txn_count": 253
+      "latest_psf": 1799.5,
+      "txn_count": 254
     },
     {
       "id": "ura-bishan-8",
@@ -219530,6 +219998,13 @@
           "area_sqft": 1216.3,
           "psf": 2038.9,
           "storey": "06-10"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 2800000.0,
+          "area_sqft": 1280.9,
+          "psf": 2186.0,
+          "storey": "26-30"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -219594,8 +220069,8 @@
         }
       ],
       "model": "Condominium",
-      "latest_psf": 2038.9,
-      "txn_count": 83
+      "latest_psf": 2186.0,
+      "txn_count": 84
     },
     {
       "id": "ura-country-esquire",
@@ -226108,6 +226583,13 @@
           "area_sqft": 1141.0,
           "psf": 1647.7,
           "storey": "11-15"
+        },
+        {
+          "date": "2026-09-01",
+          "price": 1940000.0,
+          "area_sqft": 1141.0,
+          "psf": 1700.3,
+          "storey": "21-25"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -226182,8 +226664,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 1647.7,
-      "txn_count": 55
+      "latest_psf": 1700.3,
+      "txn_count": 56
     },
     {
       "id": "ura-one-leicester",
@@ -228411,6 +228893,13 @@
           "area_sqft": 1829.9,
           "psf": 1322.5,
           "storey": "16-20"
+        },
+        {
+          "date": "2026-10-01",
+          "price": 1435000.0,
+          "area_sqft": 828.8,
+          "psf": 1731.4,
+          "storey": "11-15"
         }
       ],
       "tenure_label": "Freehold",
@@ -228419,8 +228908,8 @@
       "top_year": null,
       "rents": [],
       "model": "Apartment",
-      "latest_psf": 1322.5,
-      "txn_count": 10
+      "latest_psf": 1731.4,
+      "txn_count": 11
     },
     {
       "id": "ura-rafflesia-condominium",
@@ -239642,6 +240131,13 @@
           "area_sqft": 538.2,
           "psf": 1951.0,
           "storey": "06-10"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 2730000.0,
+          "area_sqft": 1184.0,
+          "psf": 2305.7,
+          "storey": "11-15"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -239716,8 +240212,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 1951.0,
-      "txn_count": 225
+      "latest_psf": 2128.3,
+      "txn_count": 226
     },
     {
       "id": "ura-the-tre-ver",
@@ -241950,6 +242446,13 @@
           "storey": "16-20"
         },
         {
+          "date": "2026-10-01",
+          "price": 900000.0,
+          "area_sqft": 495.1,
+          "psf": 1817.7,
+          "storey": "16-20"
+        },
+        {
           "date": "2026-11-01",
           "price": 1300000.0,
           "area_sqft": 624.3,
@@ -242030,7 +242533,7 @@
       ],
       "model": "Condominium",
       "latest_psf": 2082.3,
-      "txn_count": 318
+      "txn_count": 319
     },
     {
       "id": "ura-the-venue-residences",
@@ -245188,6 +245691,13 @@
           "area_sqft": 958.0,
           "psf": 2818.4,
           "storey": "11-15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1750000.0,
+          "area_sqft": 742.7,
+          "psf": 2356.2,
+          "storey": "01-05"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -245262,8 +245772,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 2566.2,
-      "txn_count": 338
+      "latest_psf": 2356.2,
+      "txn_count": 339
     },
     {
       "id": "ura-thomson-grand",
@@ -245996,6 +246506,13 @@
           "area_sqft": 1356.2,
           "psf": 1990.8,
           "storey": "06-10"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1800000.0,
+          "area_sqft": 968.8,
+          "psf": 1858.1,
+          "storey": "11-15"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -246060,8 +246577,8 @@
         }
       ],
       "model": "Condominium",
-      "latest_psf": 1819.4,
-      "txn_count": 103
+      "latest_psf": 1858.1,
+      "txn_count": 104
     },
     {
       "id": "ura-thomson-imperial-court",
@@ -246822,6 +247339,13 @@
           "area_sqft": 1054.9,
           "psf": 2370.0,
           "storey": "06-10"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 2340000.0,
+          "area_sqft": 1054.9,
+          "psf": 2218.3,
+          "storey": "01-05"
         }
       ],
       "tenure_label": "99-year leasehold",
@@ -246891,8 +247415,8 @@
         }
       ],
       "model": "Apartment",
-      "latest_psf": 2155.9,
-      "txn_count": 98
+      "latest_psf": 2218.3,
+      "txn_count": 99
     },
     {
       "id": "ura-thomson-plaza",
@@ -252826,6 +253350,20 @@
           "area_sqft": 592.0,
           "psf": 2844.5,
           "storey": "16-20"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1992000.0,
+          "area_sqft": 678.1,
+          "psf": 2937.5,
+          "storey": "11-15"
+        },
+        {
+          "date": "2026-11-01",
+          "price": 1659000.0,
+          "area_sqft": 592.0,
+          "psf": 2802.3,
+          "storey": "11-15"
         }
       ],
       "tenure_label": "99 years leasehold",
@@ -252834,8 +253372,8 @@
       "top_year": null,
       "rents": [],
       "model": "Apartment",
-      "latest_psf": 2874.4,
-      "txn_count": 842
+      "latest_psf": 2874.3,
+      "txn_count": 844
     },
     {
       "id": "ura-thomson-three",
@@ -255877,6 +256415,13 @@
           "storey": "36-40"
         },
         {
+          "date": "2026-06-01",
+          "price": 3255000.0,
+          "area_sqft": 1733.0,
+          "psf": 1878.3,
+          "storey": "11-15"
+        },
+        {
           "date": "2026-07-01",
           "price": 3501888.0,
           "area_sqft": 1733.0,
@@ -256006,7 +256551,7 @@
       ],
       "model": "Condominium",
       "latest_psf": 2156.1,
-      "txn_count": 138
+      "txn_count": 139
     },
     {
       "id": "ura-wan-tho-lodge",
