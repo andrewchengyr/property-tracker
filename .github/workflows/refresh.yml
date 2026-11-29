@@ -74,8 +74,8 @@ jobs:
           # derived from the same committed database, and committing one but
           # not the other leaves the repo describing a different site than the
           # one deployed. It costs ~780 KB a week against data.json's 6.8 MB.
-          git add data/transactions.db web/data.json data/exports web/masterplan.json \
-                  web/updates.json
+          git add data/transactions.db web/data.json data/exports
+          git add web/masterplan.json web/updates.json
           if git diff --staged --quiet; then
             echo "No new transactions."
           else
