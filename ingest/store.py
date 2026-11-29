@@ -16,7 +16,7 @@ import json
 import logging
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 
 DB_PATH = Path("data/transactions.db")
 EXPORT_JSON = Path("web/data.json")
+EXPORT_UPDATES = Path("web/updates.json")
 EXPORT_DIR = Path("data/exports")
 
 SCHEMA = """
@@ -128,9 +129,99 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# A transaction is "new to the market" rather than "new to the tracker" when
+# the gap between the sale and the day the tracker first saw it is small. The
+# threshold is read off the real archive, not guessed: ordinary weekly runs
+# have never lagged more than ~175 days, and the two watchlist backfills sat
+# at medians of 941 and 1,861. See `Store.export_updates`.
+FRESH_LAG_DAYS = 180
+
+# How far back individual transactions are listed. Batch counts go back to the
+# beginning — they are 5 numbers each — but itemising every caveat ever seen
+# would grow this export without bound.
+ITEMISE_DAYS = 365
+
+# A single prior sale is not a baseline; comparing against it reports noise as
+# a trend. Below this, the comparison is withheld rather than printed weak —
+# the same rule yield follows (no number is better than a misleading one).
+TRAILING_MIN = 3
+TRAILING_DAYS = 180
+
+
+def _days_between(earlier: str, later: str) -> int | None:
+    try:
+        a = datetime.strptime(earlier, "%Y-%m-%d")
+        b = datetime.strptime(later, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return None
+    return (b - a).days
+
+
+def _shift_days(day: str, delta: int) -> str | None:
+    try:
+        return (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=delta)).strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        return None
+
+
+def _vs_trailing_median(
+    sales: list[tuple[str, float]],
+    on: str,
+    psf: float | None,
+) -> float | None:
+    """How far this sale sits above or below the same property's own recent
+    median, as a percentage.
+
+    The point of the feed is to say whether a new price is *news*, and a psf
+    means nothing without the building's own recent run of sales to read it
+    against. Only sales strictly before this one count — URA dates everything
+    to the first of the month, so including the same month would compare a
+    batch of new launch units against themselves.
+    """
+    if not psf:
+        return None
+    floor = _shift_days(on, -TRAILING_DAYS)
+    if floor is None:
+        return None
+    prior = [p for day, p in sales if floor <= day < on]
+    if len(prior) < TRAILING_MIN:
+        return None
+    prior.sort()
+    mid = len(prior) // 2
+    median = prior[mid] if len(prior) % 2 else (prior[mid - 1] + prior[mid]) / 2
+    if not median:
+        return None
+    return round((psf - median) / median * 100, 1)
+
+
 def slugify(name: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", (name or "").strip().lower())
     return s.strip("-") or "property"
+
+
+def property_id(
+    source: str,
+    name: str,
+    property_type: str = "",
+    flat_model: str = "",
+) -> str:
+    """The id the frontend keys a property by.
+
+    Shared by `export_json` and `export_updates` deliberately. The updates
+    feed links each new transaction back to its own marker, and a slug built
+    by two nearly-identical rules in two places is a link that silently goes
+    nowhere — the kind of drift that has already cost this project twice.
+
+    HDB appends flat type and model because one block holds several of each
+    (8 Joo Seng Rd has both 5 ROOM and EXECUTIVE); private property is one
+    row per project, so the name alone is the identity.
+    """
+    slug = slugify(name)
+    if source == "HDB" and property_type:
+        slug = f"{slug}-{slugify(property_type)}"
+        if flat_model:
+            slug = f"{slug}-{slugify(flat_model)}"
+    return f"{source.lower()}-{slug}"
 
 
 class Store:
@@ -339,13 +430,8 @@ class Store:
             key = (row["source"], row["property_name"], ptype, model)
             prop = grouped.get(key)
             if prop is None:
-                slug = slugify(row["property_name"])
-                if row["source"] == "HDB" and ptype:
-                    slug = f"{slug}-{slugify(ptype)}"
-                    if model:
-                        slug = f"{slug}-{slugify(model)}"
                 prop = grouped[key] = {
-                    "id": f"{row['source'].lower()}-{slug}",
+                    "id": property_id(row["source"], row["property_name"], ptype, model),
                     "name": row["property_name"],
                     "source": row["source"],
                     "type": row["property_type"] or "",
@@ -432,6 +518,141 @@ class Store:
         }
         path.write_text(json.dumps(payload, indent=2))
         log.info("wrote %s (%d properties)", path, len(properties))
+        return payload
+
+    # ---- the updates feed ------------------------------------------------
+
+    def export_updates(self, path: Path | str = EXPORT_UPDATES) -> dict[str, Any]:
+        """What has appeared in the data since the last few refreshes.
+
+        Its own file rather than extra fields on `data.json`: the map's
+        payload is already ~6.8 MB and loads at boot, while this is read only
+        when the panel is opened — the same deal the schools and land-use
+        layers take.
+
+        **Two unrelated things look like "new" in this table, and conflating
+        them makes the feed worthless.** An ordinary weekly run brings in a
+        few dozen genuinely new caveats. Adding a planning area to the
+        watchlist brings in that area's whole five-year history in one batch:
+        of the 4,635 rows the Geylang addition landed, 4,226 were sales from
+        2021-2026 — news to the tracker, but not news about the market. A feed
+        that called those "4,635 new transactions" would be worse than no feed
+        at all, because it reads as a market event.
+
+        They are told apart *per transaction*, by the gap between `first_seen`
+        and `txn_date`, never per batch. A Geylang sale from last month is
+        real news even though it arrived inside a backfill, and 409 of that
+        batch were exactly that. The cut-off comes from the observed lag:
+        ordinary weekly runs have never exceeded ~175 days, while the two
+        watchlist backfills sat at medians of 941 and 1,861 days — so 180
+        separates them with room to spare at both ends.
+
+        Batch *counts* are kept for the whole archive, but only the last year
+        of transactions is itemised, so the file stops growing instead of
+        accumulating every caveat the tracker has ever seen.
+        """
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        rows = self.conn.execute(
+            "SELECT source, property_name, property_type, flat_model, segment, "
+            "       district_town, txn_date, price, area_sqft, price_psf, "
+            "       storey_range, substr(first_seen, 1, 10) AS seen "
+            "FROM transactions WHERE first_seen IS NOT NULL "
+            "ORDER BY txn_date"
+        ).fetchall()
+        if not rows:
+            log.warning("no transactions to report as updates — leaving %s alone", path)
+            return {}
+
+        def pid_of(row: sqlite3.Row) -> str:
+            model = (row["flat_model"] or "") if row["source"] == "HDB" else ""
+            return property_id(
+                row["source"], row["property_name"], row["property_type"] or "", model
+            )
+
+        # Prior sales per property, for the "against its own recent median"
+        # column. Built once rather than queried per new transaction: 26k rows
+        # in memory costs nothing, 3k correlated subqueries would. `rows` is
+        # ordered by date, so each list is already chronological.
+        history: dict[str, list[tuple[str, float]]] = {}
+        for row in rows:
+            if row["price_psf"]:
+                history.setdefault(pid_of(row), []).append((row["txn_date"], row["price_psf"]))
+
+        newest_seen = max(row["seen"] for row in rows)
+        itemise_from = _shift_days(newest_seen, -ITEMISE_DAYS) or ""
+
+        batches: dict[str, dict[str, Any]] = {}
+        fresh: list[dict[str, Any]] = []
+
+        for row in rows:
+            seen = row["seen"]
+            batch = batches.setdefault(seen, {
+                "date": seen, "total": 0, "fresh": 0, "backfill": 0,
+                "sources": {}, "areas": {},
+            })
+            batch["total"] += 1
+
+            lag = _days_between(row["txn_date"], seen)
+            if lag is not None and lag > FRESH_LAG_DAYS:
+                batch["backfill"] += 1
+                # What the backfill was *of* — the area that gained coverage,
+                # kept per source so the panel's own type filter can scope it.
+                # Without the source the feed showed "D14, D15" as the reason
+                # for a backfill while the reader had HDB selected.
+                area = row["district_town"] or row["segment"] or "?"
+                key = (row["source"], area)
+                batch["areas"][key] = batch["areas"].get(key, 0) + 1
+                continue
+
+            batch["fresh"] += 1
+            batch["sources"][row["source"]] = batch["sources"].get(row["source"], 0) + 1
+            if seen < itemise_from:
+                continue
+
+            fresh.append({
+                "seen": seen,
+                "id": pid_of(row),
+                "name": row["property_name"],
+                "source": row["source"],
+                "model": ((row["flat_model"] or "") if row["source"] == "HDB"
+                          else (row["property_type"] or "")),
+                "area": row["district_town"] or "",
+                "segment": row["segment"] or "",
+                "date": row["txn_date"],
+                "price": row["price"],
+                "sqft": round(row["area_sqft"], 1) if row["area_sqft"] else None,
+                "psf": round(row["price_psf"], 1) if row["price_psf"] else None,
+                "storey": row["storey_range"] or "",
+                "vs_median": _vs_trailing_median(
+                    history.get(pid_of(row)) or [], row["txn_date"], row["price_psf"]
+                ),
+            })
+
+        # Newest first in both lists: this is a feed, not an archive.
+        fresh.sort(key=lambda t: (t["seen"], t["date"], t["name"]), reverse=True)
+        history_rows = sorted(batches.values(), key=lambda b: b["date"], reverse=True)
+        for batch in history_rows:
+            # Only the dominant area is worth naming; the long tail of a
+            # normal week is every area at once and says nothing.
+            top = sorted(batch.pop("areas").items(), key=lambda kv: -kv[1])
+            batch["backfill_of"] = [
+                {"source": src, "area": area, "n": n} for (src, area), n in top[:6]
+            ]
+
+        payload = {
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "fresh_lag_days": FRESH_LAG_DAYS,
+            "itemised_from": itemise_from,
+            "batches": history_rows,
+            "fresh": fresh,
+        }
+        path.write_text(json.dumps(payload, separators=(",", ":")))
+        log.info(
+            "wrote %s (%d batches, %d new transactions itemised)",
+            path, len(history_rows), len(fresh),
+        )
         return payload
 
     def export_schools(self, schools: list[dict[str, Any]], path: Path | str) -> None:

@@ -145,6 +145,49 @@ def test_normalize_keeps_only_watchlist_projects(ura_projects):
     assert {t.property_name for t in txns} == {"TREVISTA"}
 
 
+def test_placeholder_names_split_by_street():
+    """URA reuses two strings instead of naming a project, and both span the
+    island. Keyed by name alone, one unnamed walk-up geocoding inside a
+    watched area drags in every other transaction sharing the placeholder and
+    pins them all at one street. Qualifying by street splits them back into
+    one property per building."""
+    txn = {"contractDate": "0324", "price": "1000000", "area": "100",
+           "propertyType": "Apartment", "district": "14", "floorRange": "01-05",
+           "tenure": "99 yrs"}
+    projects = [
+        {"project": "RESIDENTIAL APARTMENTS", "street": "LORONG 12 GEYLANG",
+         "marketSegment": "RCR", "transaction": [txn]},
+        {"project": "RESIDENTIAL APARTMENTS", "street": "BRISTOL ROAD",
+         "marketSegment": "RCR", "transaction": [txn]},
+    ]
+    names = {"RESIDENTIAL APARTMENTS (LORONG 12 GEYLANG)"}
+    txns = ura_mod.normalize(projects, [], svy21_to_wgs84, exact_names=names)
+
+    # Only the Geylang one is selected; the Bristol Road building is a
+    # different property and stays out.
+    assert {t.property_name for t in txns} == names
+
+
+def test_a_real_project_name_is_left_alone():
+    assert ura_mod.display_name("TREVISTA", "LORONG 1 TOA PAYOH") == "TREVISTA"
+    assert ura_mod.display_name("  TREVISTA  ", "") == "TREVISTA"
+
+
+def test_placeholder_without_a_street_is_not_qualified():
+    """No street means nothing to qualify with — better an unsplit name than
+    a dangling "NAME ()"."""
+    assert ura_mod.display_name("RESIDENTIAL APARTMENTS", "") == "RESIDENTIAL APARTMENTS"
+
+
+def test_is_placeholder_matches_qualified_and_bare():
+    assert ura_mod.is_placeholder("RESIDENTIAL APARTMENTS")
+    assert ura_mod.is_placeholder("RESIDENTIAL APARTMENTS (LORONG 12 GEYLANG)")
+    assert ura_mod.is_placeholder("landed housing development (ABC ROAD)")
+    # A real project whose name merely starts the same way must not match.
+    assert not ura_mod.is_placeholder("RESIDENTIAL APARTMENTS TOWER")
+    assert not ura_mod.is_placeholder("TREVISTA")
+
+
 def test_project_match_is_case_insensitive_substring(ura_projects):
     lower = ura_mod.normalize(ura_projects, ["trevista"], svy21_to_wgs84)
     partial = ura_mod.normalize(ura_projects, ["trevis"], svy21_to_wgs84)
@@ -1172,3 +1215,127 @@ def test_real_watchlist_loads():
     wl = load_watchlist(Path(__file__).parent.parent / "config" / "watchlist.yaml")
     assert any("TREVISTA" in e["project"].upper() for e in wl["private"])
     assert any(e["town"] == "TOA PAYOH" for e in wl["hdb"])
+
+# ------------------------------------------------------- updates feed -----
+
+def _seen_row(store, name, txn_date, seen, psf=2000.0, source="URA",
+              ptype="Condominium", model="", town="14", key=None):
+    """A stored transaction with `first_seen` under the test's control.
+
+    Inserted directly rather than through `upsert_many`, which stamps
+    first_seen with the wall clock — the whole point here is the gap between
+    when a sale happened and when the tracker noticed it.
+    """
+    store.conn.execute(
+        "INSERT INTO transactions (dedup_key, source, property_name, property_type,"
+        " flat_model, district_town, txn_date, price, area_sqft, price_psf, first_seen,"
+        " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (key or f"{name}|{txn_date}|{seen}|{psf}", source, name, ptype, model, town,
+         txn_date, psf * 1000, 1000.0, psf, seen + "T00:00:00+00:00", seen),
+    )
+    store.conn.commit()
+
+
+def test_an_old_sale_arriving_today_is_backfill_not_news(store, tmp_path):
+    """The failure this guards against: adding a planning area drops five
+    years of its history in one batch, and reporting that as "4,635 new
+    transactions" reads as a market event rather than as new coverage."""
+    _seen_row(store, "NEW COVERAGE", "2021-06-01", "2026-11-28")
+    _seen_row(store, "ACTUAL SALE", "2026-11-01", "2026-11-28")
+
+    payload = store.export_updates(tmp_path / "u.json")
+    batch = payload["batches"][0]
+
+    assert batch["total"] == 2
+    assert batch["fresh"] == 1
+    assert batch["backfill"] == 1
+    assert [t["name"] for t in payload["fresh"]] == ["ACTUAL SALE"]
+
+
+def test_a_recent_sale_inside_a_backfill_batch_is_still_news(store, tmp_path):
+    """Classification is per transaction, not per batch. 409 of the 4,635
+    rows the Geylang addition landed were sales from the previous few months,
+    and those are real news however they arrived."""
+    for year in ("2021", "2022", "2023"):
+        _seen_row(store, "OLD STOCK", f"{year}-06-01", "2026-11-28")
+    _seen_row(store, "FRESH ONE", "2026-10-01", "2026-11-28")
+
+    payload = store.export_updates(tmp_path / "u.json")
+
+    assert payload["batches"][0]["backfill"] == 3
+    assert [t["name"] for t in payload["fresh"]] == ["FRESH ONE"]
+
+
+def test_the_feed_and_the_map_agree_on_property_ids(store, tmp_path):
+    """Every row in the feed links back to a marker. The two exports build
+    the id from the same helper precisely so this cannot drift — an HDB slug
+    carries flat type and model, and rebuilding that rule by hand in the
+    second place is how the link silently breaks."""
+    _seen_row(store, "123 SOME ST", "2026-11-01", "2026-11-28",
+              source="HDB", ptype="EXECUTIVE", model="Maisonette", town="TAMPINES")
+    _seen_row(store, "SOME CONDO", "2026-11-01", "2026-11-28")
+
+    updates = store.export_updates(tmp_path / "u.json")
+    data = store.export_json(tmp_path / "d.json")
+
+    mapped = {p["id"] for p in data["properties"]}
+    assert {t["id"] for t in updates["fresh"]} <= mapped
+    assert any(t["id"].startswith("hdb-123-some-st-executive-") for t in updates["fresh"])
+
+
+def test_vs_median_is_withheld_when_there_is_no_baseline(store, tmp_path):
+    """Two prior sales are not a median worth quoting. The feed withholds the
+    comparison rather than printing a confident number built on noise."""
+    _seen_row(store, "THIN HISTORY", "2026-05-01", "2026-05-02", psf=2000.0)
+    _seen_row(store, "THIN HISTORY", "2026-06-01", "2026-06-02", psf=2100.0)
+    _seen_row(store, "THIN HISTORY", "2026-11-01", "2026-11-28", psf=3000.0)
+
+    payload = store.export_updates(tmp_path / "u.json")
+    newest = [t for t in payload["fresh"] if t["date"] == "2026-11-01"][0]
+
+    assert newest["vs_median"] is None
+
+
+def test_vs_median_compares_against_the_properties_own_recent_sales(store, tmp_path):
+    """$1,200 against a $1,000 median is +20%, and only sales strictly before
+    it count — URA dates everything to the first of the month, so including
+    the same month would compare a batch of launch units against themselves."""
+    for i, psf in enumerate((900.0, 1000.0, 1100.0), start=6):
+        _seen_row(store, "STEADY", f"2026-0{i}-01", f"2026-0{i}-02", psf=psf)
+    _seen_row(store, "STEADY", "2026-10-01", "2026-11-28", psf=1200.0)
+    # Same month as the new sale: must not become its own baseline.
+    _seen_row(store, "STEADY", "2026-10-01", "2026-11-28", psf=1200.0,
+              key="steady-second-october")
+
+    payload = store.export_updates(tmp_path / "u.json")
+    october = [t for t in payload["fresh"] if t["date"] == "2026-10-01"]
+
+    assert len(october) == 2
+    assert all(t["vs_median"] == 20.0 for t in october)
+
+
+def test_backfill_is_attributed_per_source(store, tmp_path):
+    """The panel's own type filter scopes the backfill note. Without the
+    source on each entry it offered "D14" as the explanation to a reader who
+    had HDB selected."""
+    _seen_row(store, "OLD CONDO", "2021-01-01", "2026-11-28", town="14")
+    _seen_row(store, "OLD FLAT", "2021-01-01", "2026-11-28",
+              source="HDB", ptype="5 ROOM", model="Improved", town="TAMPINES")
+
+    payload = store.export_updates(tmp_path / "u.json")
+    by = {(e["source"], e["area"]): e["n"] for e in payload["batches"][0]["backfill_of"]}
+
+    assert by == {("URA", "14"): 1, ("HDB", "TAMPINES"): 1}
+
+
+def test_only_the_last_year_of_transactions_is_itemised(store, tmp_path):
+    """Batch counts keep the whole archive — they are five numbers each — but
+    itemising every caveat ever seen would grow the export without bound."""
+    _seen_row(store, "ANCIENT", "2024-01-01", "2024-01-15")
+    _seen_row(store, "CURRENT", "2026-11-01", "2026-11-28")
+
+    payload = store.export_updates(tmp_path / "u.json")
+
+    assert len(payload["batches"]) == 2, "both refreshes still counted"
+    assert [t["name"] for t in payload["fresh"]] == ["CURRENT"]
+

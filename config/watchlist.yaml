@@ -45,6 +45,31 @@ private:
   - planning_area: "BISHAN"
     districts: ["20"]
 
+  # Every condo / apartment / EC in the Geylang planning area — asked for as
+  # "Paya Lebar condos", which is not the same thing and is worth spelling
+  # out, because taking it literally would have built the wrong map.
+  #
+  # PAYA LEBAR *is* a planning area, but it is the airbase: its bbox is
+  # lat 1.3387-1.3824, entirely north of Paya Lebar MRT, and nothing
+  # residential is in it. Point-in-polygon against OneMap puts Paya Lebar
+  # MRT, Paya Lebar Quarter, Eunos and MacPherson all in GEYLANG. The condos
+  # anyone means by "Paya Lebar" — Park Place Residences, Tre Residences,
+  # Parc Esta, the PLQ belt — are therefore Geylang entries.
+  #
+  # THREE districts in the pre-filter, not one. The area straddles D13
+  # (MacPherson, Circuit Rd), D14 (Geylang, Aljunied, Dakota, Eunos) and
+  # D15 (Joo Chiat, Mountbatten). Verified by probing the polygon: Joo Chiat
+  # Rd and Mountbatten MRT are inside it, while Still Rd (Bedok) and Katong
+  # Park (Kallang) are outside. A D14-only filter looks right and silently
+  # drops the entire eastern half. The polygon decides; the districts only
+  # bound how many projects get geocoded, and 708 candidates is the price of
+  # not guessing.
+  #
+  # Geylang HDB is deliberately untouched — 5 ROOM and EXECUTIVE are already
+  # in the hdb: section below and that was left as-is when this was added.
+  - planning_area: "GEYLANG"
+    districts: ["13", "14", "15"]
+
 # HDB resale (data.gov.sg).
 #
 # town + flat_type are required. All other keys are optional narrowing:

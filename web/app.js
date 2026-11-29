@@ -39,6 +39,9 @@
     cmpModeChips: $("cmpModeChips"), cmpChartTitle: $("cmpChartTitle"),
     cmpChartSub: $("cmpChartSub"),
     presets: $("presets"),
+    newsToggle: $("newsToggle"), newsPanel: $("newsPanel"), newsBody: $("newsBody"),
+    newsClose: $("newsClose"), newsScope: $("newsScope"), newsCount: $("newsCount"),
+    newsRangeChips: $("newsRangeChips"), newsSourceChips: $("newsSourceChips"),
   };
 
   const state = {
@@ -60,8 +63,9 @@
     // Multi-select: the catchment question is about overlap, so one school
     // is just the one-element case rather than a separate mode.
     schoolPicks: [], schoolScope: "all",
-    // The land-use overlay is ~700 KB, so it is fetched on first use and then
-    // kept — `land` null means "not fetched yet", not "empty".
+    // The land-use overlay is ~3.8 MB over the wire, so it is fetched on
+    // first use and then kept — `land` null means "not fetched yet", not
+    // "empty".
     land: null, showLand: false, landPending: false,
     compareMode: false, compare: [], cmpChart: null,
     // Shared by the panel chart and the compare chart — they are mutually
@@ -71,6 +75,12 @@
     // so a property keeps its colour and key when the order changes or
     // another property is removed — colour follows the entity, not its rank.
     slotOf: new Map(),
+    // The updates feed. `news` null means "not loaded" — the control is
+    // hidden outright when updates.json isn't there, the same way the school
+    // and land-use layers degrade. Its range and source are its own: this
+    // panel is deliberately not scoped by the global filters (§13.10).
+    news: null, newsOpen: false, newsRange: "latest", newsSource: "ALL",
+    newsExpanded: new Set(),
   };
 
   // Three is the cap: beyond that the columns stop being readable side by side
@@ -1596,6 +1606,331 @@
       .join("");
   }
 
+  // ── what's new ────────────────────────────────────────────────────────
+
+  /** The updates feed: transactions that appeared in the data since earlier
+   *  refreshes, read from updates.json.
+   *
+   *  **Deliberately absent from refreshDetailViews().** Every other view on
+   *  screen answers "what do the filters select"; this one answers "what
+   *  arrived". Scoping it by the period slider would mean a reader sitting on
+   *  the default 1Y never sees a backfilled 2022 sale, and one on a narrow
+   *  range sees nothing at all — the filters would hide precisely what this
+   *  panel exists to surface. So it carries its own range and source chips
+   *  and reads `state.news` alone. §13.10.
+   *
+   *  The feed also separates genuinely new sales from coverage backfill,
+   *  because the ingest does: see `Store.export_updates`. Four thousand
+   *  Geylang transactions arriving the week that area joined the watchlist is
+   *  not a market event, and reporting it as one would be a lie told in a
+   *  big font. */
+
+  // Beyond this, a sale is far enough from its own building's recent median
+  // to be worth the reader's eye. Flagged, never hidden.
+  const NEWS_OUTLIER = 10;
+
+  const shiftDays = (iso, delta) => {
+    const d = new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().slice(0, 10);
+  };
+
+  /** URA districts are numbers, HDB towns are names — one column, two
+   *  namespaces, so each is labelled in its own terms (§5.9). */
+  const areaLabel = (t) => (t.source === "URA"
+    ? (t.area ? "D" + t.area : (t.segment || "—"))
+    : (t.area || "—"));
+
+  function setNews(on) {
+    if (on) {
+      closePanel();                            // one detail view at a time
+      if (state.compareMode) toggleCompare();
+    }
+    state.newsOpen = on;
+    el.newsToggle.classList.toggle("is-on", on);
+    el.newsToggle.setAttribute("aria-pressed", String(on));
+    el.newsPanel.hidden = !on;
+    el.scrim.hidden = !on;
+    if (on) renderNews();
+    resizeMap();
+  }
+
+  /** Which refresh batches are in scope, newest first. "latest" is the newest
+   *  refresh on its own; a number is that many days back from it. Anchored to
+   *  the newest batch rather than to today, for the same reason the period
+   *  presets are — the data lags reality, so "30 days" from today would show
+   *  an empty panel the moment a weekly run slipped. */
+  function newsScopeDates() {
+    const batches = state.news?.batches || [];
+    if (!batches.length) return [];
+    if (state.newsRange === "latest") return [batches[0].date];
+    const floor = shiftDays(batches[0].date, -Number(state.newsRange));
+    return batches.filter((b) => b.date >= floor).map((b) => b.date);
+  }
+
+  /** New sales in scope, grouped by property.
+   *
+   *  Grouped because one launch is one story: Thomson Reserve put 822 units
+   *  into a single week, and ungrouped it would have pushed every other sale
+   *  in that refresh off the screen. */
+  function newsGroups() {
+    const dates = new Set(newsScopeDates());
+    const src = state.newsSource;
+    const by = new Map();
+    for (const t of state.news?.fresh || []) {
+      if (!dates.has(t.seen)) continue;
+      if (src !== "ALL" && t.source !== src) continue;
+      let g = by.get(t.id);
+      if (!g) {
+        by.set(t.id, g = {
+          id: t.id, name: t.name, source: t.source, model: t.model,
+          area: areaLabel(t), txns: [],
+        });
+      }
+      g.txns.push(t);
+    }
+    for (const g of by.values()) {
+      g.txns.sort((a, b) => b.date.localeCompare(a.date) || b.psf - a.psf);
+      g.psf = median(g.txns.map((t) => t.psf).filter((v) => v != null));
+      const vs = g.txns.map((t) => t.vs_median).filter((v) => v != null);
+      g.vs = vs.length ? median(vs) : null;
+      g.newest = g.txns[0].date;
+      g.oldest = g.txns[g.txns.length - 1].date;
+      g.onMap = state.properties.some((p) => p.id === g.id);
+    }
+    // Most sales first — a block of activity is the week's story. Ties go to
+    // the most recent sale.
+    return [...by.values()].sort((a, b) =>
+      b.txns.length - a.txns.length || b.newest.localeCompare(a.newest));
+  }
+
+  const vsClass = (v) => (v == null ? ""
+    : v >= NEWS_OUTLIER ? " is-up" : v <= -NEWS_OUTLIER ? " is-down" : "");
+
+  const vsText = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%");
+
+  function renderNews() {
+    if (!state.news || !el.newsBody) return;
+    const batches = state.news.batches || [];
+    const scope = newsScopeDates();
+    const inScope = batches.filter((b) => scope.includes(b.date));
+    const groups = newsGroups();
+    const sales = groups.reduce((n, g) => n + g.txns.length, 0);
+    const backfill = newsBackfillCount(inScope);
+
+    el.newsScope.textContent = scope.length
+      ? (scope.length === 1
+        ? ` · refreshed ${monthDay(scope[0])}`
+        : ` · ${scope.length} refreshes to ${monthDay(scope[0])}`)
+      : "";
+
+    el.newsBody.innerHTML = `
+      ${newsStatsHtml(sales, groups, inScope)}
+      ${backfill ? newsBackfillHtml(inScope, backfill) : ""}
+      ${newsCadenceHtml(batches)}
+      ${newsTableHtml(groups, sales)}`;
+
+    for (const row of el.newsBody.querySelectorAll("[data-newsid]")) {
+      row.addEventListener("click", () => {
+        const id = row.dataset.newsid;
+        if (state.newsExpanded.has(id)) state.newsExpanded.delete(id);
+        else state.newsExpanded.add(id);
+        renderNews();
+      });
+    }
+    for (const link of el.newsBody.querySelectorAll("[data-newsgo]")) {
+      link.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = link.dataset.newsgo;
+        setNews(false);
+        selectProperty(id);
+      });
+    }
+  }
+
+  const monthDay = (iso) => {
+    const [, m, d] = iso.split("-");
+    return +d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m - 1];
+  };
+
+  function newsStatsHtml(sales, groups, inScope) {
+    const psfs = [];
+    const ups = [];
+    for (const g of groups) {
+      for (const t of g.txns) {
+        if (t.psf != null) psfs.push(t.psf);
+        if (t.vs_median != null) ups.push(t.vs_median);
+      }
+    }
+    const flagged = groups.filter((g) => vsClass(g.vs)).length;
+    const cells = [
+      [sales ? num.format(sales) : "0", sales === 1 ? "new sale" : "new sales"],
+      [num.format(groups.length), groups.length === 1 ? "property" : "properties"],
+      [psfs.length ? psfText(median(psfs), "sale") : "—", "median psf"],
+      [ups.length ? vsText(median(ups)) : "—", "vs own 6-mo median"],
+    ];
+    return `<div class="news-stats">${cells.map(([v, k]) => `
+      <div class="news-stat"><span class="news-stat-v">${v}</span>
+      <span class="news-stat-k">${k}</span></div>`).join("")}
+      ${flagged ? `<p class="news-flagnote">${flagged} ${flagged === 1
+        ? "property moved" : "properties moved"} more than ${NEWS_OUTLIER}% against
+        ${flagged === 1 ? "its" : "their"} own recent median.</p>` : ""}</div>`;
+  }
+
+  /** Coverage, stated as coverage. A watchlist addition backfills years of
+   *  history in one batch; calling that "new" would read as a market event,
+   *  so it is counted separately and named for what it is. */
+  /** Backfill in scope, under the panel's own source chip.
+   *
+   *  `backfill_of` is per source for exactly this reason: counted from the
+   *  batch totals instead, the note offered "D14, D15" as the explanation
+   *  while the reader had HDB selected. Only the named areas are summed, so
+   *  this is the backfill the note can actually account for. */
+  function newsBackfillCount(inScope) {
+    const src = state.newsSource;
+    let n = 0;
+    for (const b of inScope) {
+      for (const a of b.backfill_of || []) {
+        if (src === "ALL" || a.source === src) n += a.n;
+      }
+    }
+    return n;
+  }
+
+  function newsBackfillHtml(inScope, backfill) {
+    const src = state.newsSource;
+    const areas = new Map();
+    for (const b of inScope) {
+      for (const a of b.backfill_of || []) {
+        if (src !== "ALL" && a.source !== src) continue;
+        areas.set(a.area, (areas.get(a.area) || 0) + a.n);
+      }
+    }
+    const named = [...areas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([a, n]) => `${escapeHtml(/^\d+$/.test(a) ? "D" + a : a)} (${num.format(n)})`)
+      .join(", ");
+    return `<p class="news-note">
+      <strong>${num.format(backfill)} older transactions</strong> also arrived in
+      ${inScope.length === 1 ? "this refresh" : "these refreshes"} — history for
+      ${named || "newly watched areas"}, added when the area joined the watchlist.
+      That is new coverage, not new market activity, so it is kept out of the
+      figures above.</p>`;
+  }
+
+  /** Fresh sales per refresh, so the cadence is visible and a quiet week
+   *  reads as a quiet week rather than a broken pipeline. */
+  function newsCadenceHtml(batches) {
+    const recent = batches.slice(0, 14).reverse();
+    if (recent.length < 2) return "";
+    const peak = Math.max(...recent.map((b) => b.fresh), 1);
+    const scope = new Set(newsScopeDates());
+    const bars = recent.map((b) => {
+      const h = Math.max(2, Math.round((b.fresh / peak) * 100));
+      return `<span class="news-bar${scope.has(b.date) ? " is-on" : ""}"
+        style="--h:${h}%" title="${monthDay(b.date)}: ${num.format(b.fresh)} new,
+        ${num.format(b.backfill)} backfilled"><i></i></span>`;
+    }).join("");
+    return `<div class="news-cadence">
+      <p class="p-h3-sub">New sales per refresh · ${monthDay(recent[0].date)} to
+        ${monthDay(recent[recent.length - 1].date)}</p>
+      <div class="news-bars">${bars}</div></div>`;
+  }
+
+  function newsTableHtml(groups, sales) {
+    if (!groups.length) {
+      return `<p class="p-empty">No new ${state.newsSource === "HDB" ? "HDB "
+        : state.newsSource === "URA" ? "private " : ""}sales in this window.
+        ${state.newsRange === "latest"
+          ? "Try a wider range — a quiet refresh is normal."
+          : ""}</p>`;
+    }
+    const rows = groups.map((g) => {
+      const open = state.newsExpanded.has(g.id);
+      const head = `
+        <tr class="news-row${open ? " is-open" : ""}" data-newsid="${escapeHtml(g.id)}"
+            tabindex="0" role="button" aria-expanded="${open}">
+          <td class="news-name">
+            <span class="news-top">
+              <i class="mk mk--${g.source === "HDB" ? "hdb" : "ura"}" aria-hidden="true"></i>
+              <span class="news-nm">${escapeHtml(g.name)}</span>
+            </span>
+            <span class="news-sub">${escapeHtml(g.model || "")} · ${escapeHtml(g.area)}</span>
+          </td>
+          <td class="num">${num.format(g.txns.length)}</td>
+          <td class="num">${psfText(g.psf, "sale")}</td>
+          <td class="num news-vs${vsClass(g.vs)}">${vsText(g.vs)}</td>
+          <td class="news-when">${g.newest === g.oldest ? shortMonth(g.newest)
+            : `${shortMonth(g.oldest)}–${shortMonth(g.newest)}`}</td>
+          <td class="news-go">${g.onMap
+            ? `<button type="button" class="news-link" data-newsgo="${escapeHtml(g.id)}"
+                 title="Show ${escapeHtml(g.name)} on the map">Map</button>`
+            : ""}</td>
+        </tr>`;
+      if (!open) return head;
+      const detail = g.txns.slice(0, 40).map((t) => `
+        <tr><td>${monthLabel(t.date)}</td>
+          <td class="num">${money(t.price)}</td>
+          <td class="num">${t.sqft ? num.format(Math.round(t.sqft)) : "—"}</td>
+          <td class="num">${psfText(t.psf, "sale")}</td>
+          <td class="num${vsClass(t.vs_median)}">${vsText(t.vs_median)}</td>
+          <td>${escapeHtml(t.storey || "—")}</td></tr>`).join("");
+      return head + `
+        <tr class="news-detail"><td colspan="6">
+          <div class="p-table-wrap"><table class="p-table">
+            <thead><tr><th>Month</th><th class="num">Price</th><th class="num">Sqft</th>
+              <th class="num">PSF</th><th class="num">vs median</th><th>Storey</th></tr></thead>
+            <tbody>${detail}</tbody></table></div>
+          ${g.txns.length > 40 ? `<p class="p-foot">Showing 40 of
+            ${num.format(g.txns.length)}.</p>` : ""}
+        </td></tr>`;
+    }).join("");
+
+    return `<div class="news-table-wrap">
+      <table class="news-table">
+        <caption class="news-caption">${num.format(sales)}
+          new ${sales === 1 ? "sale" : "sales"} across
+          ${num.format(groups.length)} ${groups.length === 1 ? "property" : "properties"}.
+          Click a row for the individual sales.</caption>
+        <thead><tr><th>Property</th><th class="num">New</th>
+          <th class="num">Median psf</th><th class="num">vs 6-mo</th>
+          <th class="news-when">Sold</th>
+          <th><span class="sr-only">Map</span></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+  }
+
+  /** The badge is the count of genuinely new sales in the newest refresh —
+   *  not the batch total, which a backfill would inflate into the thousands. */
+  function syncNewsBadge() {
+    const latest = state.news?.batches?.[0];
+    const n = latest ? latest.fresh : 0;
+    el.newsCount.textContent = num.format(n);
+    el.newsCount.hidden = !n;
+    el.newsToggle.title = latest
+      ? `${num.format(n)} new sale${n === 1 ? "" : "s"} in the refresh of ${monthDay(latest.date)}`
+      : "Transactions that appeared in the data since earlier refreshes";
+  }
+
+  function setNewsRange(range) {
+    state.newsRange = range;
+    for (const chip of el.newsRangeChips.querySelectorAll(".chip")) {
+      const on = chip.dataset.newsrange === range;
+      chip.classList.toggle("is-on", on);
+      chip.setAttribute("aria-pressed", String(on));
+    }
+    renderNews();
+  }
+
+  function setNewsSource(source) {
+    state.newsSource = source;
+    for (const chip of el.newsSourceChips.querySelectorAll(".chip")) {
+      const on = chip.dataset.newssource === source;
+      chip.classList.toggle("is-on", on);
+      chip.setAttribute("aria-pressed", String(on));
+    }
+    renderNews();
+  }
+
   // ── schools & P1 distance rings ───────────────────────────────────────
 
   let schoolLayer, ringLayer;
@@ -2847,7 +3182,18 @@
     renderCompare();
     el.reset.addEventListener("click", resetView);
     el.panelClose.addEventListener("click", closePanel);
-    el.scrim.addEventListener("click", closePanel);
+    el.scrim.addEventListener("click", () => {
+      if (state.newsOpen) return setNews(false);
+      closePanel();
+    });
+    el.newsToggle.addEventListener("click", () => setNews(!state.newsOpen));
+    el.newsClose.addEventListener("click", () => setNews(false));
+    for (const chip of el.newsRangeChips.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => setNewsRange(chip.dataset.newsrange));
+    }
+    for (const chip of el.newsSourceChips.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => setNewsSource(chip.dataset.newssource));
+    }
     for (const chip of el.sourceChips.querySelectorAll(".chip")) {
       chip.addEventListener("click", () => setSource(chip.dataset.source));
     }
@@ -2855,7 +3201,9 @@
       chip.addEventListener("click", () => setBasis(chip.dataset.basis));
     }
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !el.panel.hidden) closePanel();
+      if (e.key !== "Escape") return;
+      if (state.newsOpen) return setNews(false);
+      if (!el.panel.hidden) closePanel();
     });
     // Dark mode uses its own colour steps, so the chart is rebuilt rather than
     // inheriting a filtered version of the light one.
@@ -2888,8 +3236,21 @@
         `Show ${state.schools.length} primary schools and their P1 distance rings`;
     }
 
+    // Fetched at boot rather than on first open: it is ~66 KB gzipped, and
+    // the badge — "12 new sales since Monday" — is the reason the control is
+    // worth having. A lazy fetch would leave it blank until clicked.
+    try {
+      const res = await fetch("updates.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      state.news = await res.json();
+    } catch (err) {
+      console.warn("no updates.json — what's new disabled", err);
+    }
+    if (state.news && (state.news.batches || []).length) syncNewsBadge();
+    else el.newsToggle.hidden = true;
+
     // HEAD, not GET: this only decides whether the button is worth showing,
-    // and the file itself is ~700 KB that most visits never open.
+    // and the file itself is ~3.8 MB that most visits never open.
     try {
       const res = await fetch("masterplan.json", { method: "HEAD" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

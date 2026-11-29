@@ -12,7 +12,7 @@ GitHub Actions (Mon 04:00 SGT).
 ## Quick orientation
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 180 tests, offline, ~0.8s
+.venv/bin/python -m pytest tests/ -q          # 192 tests, offline, ~0.8s
 .venv/bin/python -m ingest.run --from-fixtures # offline run, no credentials
 .venv/bin/python -m ingest.run                 # live run
 python3 -m http.server 8123 --directory web    # then open localhost:8123
@@ -60,9 +60,39 @@ Add or remove properties by editing `config/watchlist.yaml` — no code changes.
   passes `--skip-ballot`. §5.16.
 - **A balloting distance band is a cut-off, not a per-band flag.** "Balloted
   within 1km" means 1–2 km and beyond got *nothing*. §12.4.
+- **Two URA "project names" are placeholders, not buildings.**
+  `RESIDENTIAL APARTMENTS` (88 streets) and `LANDED HOUSING DEVELOPMENT` (778)
+  each span the island, and properties are keyed by name everywhere. Keyed
+  naively, one unnamed walk-up inside a watched area drags in every other
+  transaction sharing the string and pins them all at one address. Use
+  `ura.display_name()` for identity and `ura.is_placeholder()` before
+  geocoding. §5.17.
 - **The land-use overlay is not rebuilt weekly.** `web/masterplan.json` is
   committed and only regenerated with `--refresh-masterplan`; the source is
   181 MB and the plan is gazetted about every five years. §5.11 and §11.
+- **The land-use overlay is only as current as the last manual rebuild.**
+  It is derived from the watchlist's planning areas *and* HDB towns, but only
+  when `--refresh-masterplan` is run locally — adding an area does not add it.
+  It now covers eight areas (Bishan, Bukit Merah, Bukit Timah, Geylang, Marine
+  Parade, Queenstown, Tampines, Toa Payoh), 33,364 parcels, 20.2 MB on disk and
+  3.8 MB gzipped. Four of those eight had been sitting in the watchlist with no
+  parcels under them until the rebuild caught up. §5.11 and §11.
+- **"New" in the updates feed means two things, and only one is news.** A
+  weekly run adds a few dozen caveats; adding a watchlist area adds that
+  area's whole five-year history in one batch (Geylang: 4,635 rows, 4,226 of
+  them old). They are split *per transaction* by the first_seen−txn_date gap,
+  never per batch — 409 of those Geylang rows were genuinely recent sales.
+  Backfill is reported as coverage, in its own words. §5.19.
+- **The What's new panel is deliberately NOT in `refreshDetailViews()`.** It
+  answers "what arrived", not "what do the filters select", so the period
+  slider must not reach it. It has its own range and source chips. Every
+  `psfText()` call in it passes `"sale"` explicitly, or rent mode reformats
+  the whole feed. §13.10.
+- **A fixture run must not write into `web/`.** Every export path is a flag;
+  `fixture_argv` in `tests/test_rental.py` redirects all of them, and
+  `test_a_fixture_run_leaves_web_alone` fails if a committed `web/*.json`
+  changes during a test. Adding an export without a redirect silently replaced
+  the real `updates.json` with fixture data and no test noticed. §8.
 - **Colour is validated against what is actually rendered.** For the map fills
   that means the colour composited over the basemap, not the solid hex — §6.1
   records why the obvious translucent design is not readable at any opacity.

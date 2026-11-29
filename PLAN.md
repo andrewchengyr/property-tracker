@@ -9,7 +9,7 @@ that recurred because a rule was applied in one place and not another. The code
 tells you *what*; this tells you *why*, and which mistakes have already been
 made once.
 
-Last updated: 2026-11-05. Live at <https://andrewchengyr.github.io/property-tracker/>
+Last updated: 2026-11-29. Live at <https://andrewchengyr.github.io/property-tracker/>
 
 ---
 
@@ -40,9 +40,10 @@ web/data.json + web/schools.json ──► Leaflet + Chart.js on GitHub Pages
 GitHub Actions (weekly cron) ───────┘
 ```
 
-**Current state:** 1,661 properties, 20,487 transactions (Jan 2017 – Nov 2026),
-182 primary schools, 8,695 land-use parcels, 1,771 cached geocodes. 180 tests,
-all offline. 83 commits (45 of them automated refreshes).
+**Current state:** 1,929 properties, 26,103 transactions (Jan 2017 – Nov 2026),
+182 primary schools, 33,364 land-use parcels across 8 planning areas, 2,678
+cached geocodes. 192 tests, all offline. 83 commits (45 of them automated
+refreshes).
 
 ---
 
@@ -108,6 +109,9 @@ conversationally.
 | — | P1 balloting | — | MOE vacancies/balloting per school; §5.15, §5.16, §12.4 |
 | — | Sale / Rent basis | `6602fb4` | Toggle switching the basis of every number; §13 |
 | — | Tampines executives | — | EM + EA, 159 blocks / 1,692 txns; first `Premium Maisonette` |
+| — | Geylang condos | — | Asked for as "Paya Lebar"; 260 projects, D13/14/15; exposed §5.17 |
+| — | Overlay caught up | — | Rebuilt to the watchlist's 8 areas, 8,695 → 33,364 parcels; §11 |
+| — | What's new feed | — | `updates.json` + panel; new sales vs backfill; §5.19, §13.10 |
 
 ---
 
@@ -280,13 +284,21 @@ real output:
   HDB blocks on 2.8–3.0. Plausible for high-rise-near-MRT and for HDB
   respectively, which is what made the rest of the numbers trustworthy.
 
-Scale: 181 MB and 113,394 parcels island-wide → **8,695 parcels, 5.7 MB, 1.13
-MB gzipped** clipped to Toa Payoh + Bishan + Tampines, with coordinates at 6
-decimal places (~0.11 m) and the unused properties dropped. Toa Payoh + Bishan
-alone were 6,361 parcels / 623 KB gzipped; the earlier estimate in §9 was 6,362
-parcels / 6.8 MB, so the parcel count matched and the size difference is the
-trimming. Each further planning area costs roughly another 500 KB gzipped, on a
-layer that is only fetched when someone opens it.
+Scale: 181 MB and 113,394 parcels island-wide → **33,364 parcels, 20.2 MB, 3.8
+MB gzipped** clipped to the watchlist's eight planning areas, with coordinates
+at 6 decimal places (~0.11 m) and the unused properties dropped. Toa Payoh +
+Bishan alone were 6,361 parcels / 623 KB gzipped; Toa Payoh + Bishan + Tampines
+were 8,695 / 1.13 MB. Each further planning area costs roughly another 500 KB
+gzipped, on a layer that is only fetched when someone opens it.
+
+**The jump from three areas to eight was a correction, not a decision.** The
+overlay is derived from the watchlist (§11), but it is only rebuilt when asked
+— so every HDB town added between one `--refresh-masterplan` and the next sat
+on blank ground. Bukit Merah, Bukit Timah, Marine Parade and Queenstown had
+been in the watchlist for some time; the rebuild that added Geylang simply
+brought the file level with the config. If the gzipped size becomes a problem
+the lever is coordinate precision (5 dp ≈ 1.1 m would cut roughly a sixth), not
+dropping areas, which would put the file back out of step with the watchlist.
 
 **Refreshing is opt-in (`--refresh-masterplan`), not weekly.** MP2025 was
 gazetted 1 Dec 2025 and the previous edition ran from 2019 — a roughly
@@ -430,6 +442,117 @@ enumerated to establish that, per the rule in §5.13.
 Three schools on our map have no balloting data at all — Damai, Kranji and
 Townsville, which are not taking a P1 intake. They say so rather than showing
 an empty table.
+
+### 5.17 URA does not always name a project, and the placeholders span the island
+
+Two strings in the URA feed are not project names. They are placeholders
+meaning "an unnamed building of this kind":
+
+| placeholder | streets | districts | txns |
+| --- | --- | --- | --- |
+| `LANDED HOUSING DEVELOPMENT` | 778 | 23 | 5,103 |
+| `RESIDENTIAL APARTMENTS` | 88 | 15 | 268 |
+
+**Every other name in the feed maps to exactly one street.** That was worth
+enumerating before believing it, and it is the fact the fix rests on.
+
+A property is keyed by its name everywhere downstream — selection
+(`selected[name]`), geocoding (`by_name[t.property_name]`), the dedup key, the
+export. So a single unnamed walk-up geocoding inside a watched planning area
+pulled in **every** transaction sharing that placeholder, island-wide, and
+pinned the lot at whichever street happened to be first in the group: one
+marker, 263 transactions, plotted on Bristol Road in district 08, kilometres
+from most of its own sales.
+
+**Toa Payoh and Bishan never exposed this.** Adding the Geylang planning area
+did, immediately, because Geylang's private stock is overwhelmingly unnamed
+walk-ups. `LANDED HOUSING DEVELOPMENT` has never bitten for a different reason
+— `DEFAULT_PRIVATE_TYPES` excludes landed, so it is filtered out before it can
+be geocoded. Neither margin is a safeguard; both are luck, which is why the
+fix names both strings.
+
+`ura.display_name()` qualifies a placeholder with its street —
+`RESIDENTIAL APARTMENTS (LORONG 12 GEYLANG)` — so each building is its own
+property, which is what it is. 18 of them now exist across 37 transactions
+where there was one impostor across 263.
+
+**Geocode placeholders by street alone** (`ura.is_placeholder`). OneMap has no
+entry for "RESIDENTIAL APARTMENTS" and never will, and `Geocoder` does not
+cache a failure, so leaving the name in the ladder costs two throttled lookups
+per street on *every* run, for ever. Both ladders — the one in
+`collect_private` and the backfill in `geocode_missing` — skip straight to the
+street.
+
+**Changing an identity means rebuilding the database, not just renaming.**
+`export_json` reads `SELECT * FROM transactions`, so the 263 rows under the old
+name would have survived every future run; `store.py` has no `DELETE`, by
+design (§2). The transactions table was restored from git and the run repeated.
+The `geo` table was carried across first — it is a pure cache, costs hundreds of
+throttled lookups to rebuild, and nothing in it is a source of truth.
+
+### 5.18 Area selection and map plotting geocode independently, and can disagree
+
+`collect_private` decides whether a project is inside an area by geocoding it;
+`geocode_missing` later decides where to *draw* it by geocoding it again. They
+run the same ladder but not necessarily to the same rung, because a throttled
+call makes the first rung return nothing and the second ladder may get a
+different answer once the cache has filled.
+
+Observed once, with `TEMBELING CENTRE`: selection fell through to
+`TEMBELING ROAD` (inside Geylang) and selected it; plotting later resolved the
+bare name to a point in **Marine Parade** and drew it there — a property on the
+map outside every watched area. It is self-correcting, since the bare name is
+now cached and the next selection reads it from the first rung and excludes the
+project. One property, transient, and left alone deliberately: the real fix is
+for selection to hand its coordinate to plotting rather than have plotting
+re-derive it, which is a larger change than the symptom warrants. Worth knowing
+before anyone treats "every URA property is inside a watched area" as an
+invariant — it is only *nearly* true.
+
+---
+
+### 5.19 "New" means two different things, and only one of them is news
+
+`first_seen` has been on every row since the beginning, but it answers "when
+did the tracker notice this", not "when did this happen". Those come apart
+badly:
+
+| refresh | rows | median lag (first_seen − txn_date) | what it was |
+|---|---|---|---|
+| 2026-11-23 | 62 | 22 days | an ordinary week |
+| 2026-11-16 | 80 | 15 days | an ordinary week |
+| 2026-11-08 | 839 | 38 days | **Thomson Reserve launched** — 822 units in one month |
+| 2026-11-05 | 1,701 | 1,861 days | Tampines executives joined the watchlist |
+| 2026-11-28 | 4,635 | 941 days | Geylang joined the watchlist |
+
+An ordinary weekly run brings in a few dozen caveats lagging 10–30 days. A
+watchlist addition brings in that area's **entire five-year history** in one
+batch. A feed that called the Geylang refresh "4,635 new transactions" would
+not merely be imprecise, it would read as a market event — the largest one in
+the archive, invented by a config change.
+
+**They are separated per transaction, not per batch.** Of those 4,635 Geylang
+rows, 409 were sales from the previous six months: real news that happened to
+arrive inside a backfill. Classifying by batch would have thrown them away
+along with the noise. The cut-off is `FRESH_LAG_DAYS = 180`, read off the
+archive rather than guessed — ordinary runs have never exceeded ~175 days, the
+two backfills sat at 941 and 1,861, so nothing lives near the boundary.
+
+The launch row is the other half of the lesson. 822 of 839 rows in one refresh
+were a single project, so the feed groups by property; ungrouped, Thomson
+Reserve would have pushed every other sale that week off the screen.
+
+Backfill is still reported, as backfill: counted separately, attributed to the
+area that gained coverage, and worded as new *coverage*. Attribution is kept
+per source because the panel has its own type filter — without it, the note
+offered "D14, D15" as the explanation to a reader who had HDB selected.
+
+`vs_median` is the column that makes a psf mean something: the sale against
+that property's own median over the 180 days *before* it. Withheld below three
+prior sales rather than printed weak, the same rule yield follows (§12.1).
+Only sales strictly earlier count — URA dates everything to the first of the
+month, so including the same month would compare a batch of launch units
+against themselves.
 
 ---
 
@@ -594,8 +717,16 @@ that part still needs eyes.
 
 ## 8. Testing
 
-`.venv/bin/python -m pytest tests/ -q` — **180 tests, ~0.8s, all offline.**
+`.venv/bin/python -m pytest tests/ -q` — **192 tests, ~0.8s, all offline.**
 No test touches the network; fixtures live in `tests/fixtures/`.
+
+**A fixture run must not write into `web/`.** Every output path is a flag, and
+`tests/test_rental.py::fixture_argv` redirects all of them into `tmp_path`;
+`test_a_fixture_run_leaves_web_alone` fails if any committed `web/*.json`
+changes during a run. This is not hypothetical — adding `export_updates`
+without a redirect replaced the real `web/updates.json` with 207 rows of
+fixture data, and nothing failed. The symptom was a wrong number in the
+browser, which is the worst kind of failure to rely on noticing.
 
 Fixture values are **synthetic** but field names and shapes mirror the real
 APIs exactly, and each file deliberately contains records the filters should
@@ -947,3 +1078,33 @@ here. They drop off the map in rent mode, so that line says `N with no
 published rent` beside the mapped count rather than
 letting the number quietly fall. Same rule the yield card already follows:
 state the reason, never a blank or a zero.
+
+---
+
+### 13.10 The "What's new" panel is deliberately outside the filter system
+
+§12.3 says every view that reads the filters must be refreshed in
+`refreshDetailViews()`, and that the list has already been the source of the
+same bug twice. The updates panel is **not** in that list, and that is the
+decision, not an oversight.
+
+Every other view answers "what do the filters select". This one answers "what
+arrived since last week". Wiring it to the global filters would mean the
+default 1Y period hides a backfilled 2022 sale, and a reader who had narrowed
+to a price band sees an empty panel — the controls would suppress exactly what
+the panel exists to surface. So it reads `state.news` only, and carries its
+own range and source chips.
+
+The cost of standing outside the system is that the rule protecting the others
+does not protect this one, so two things are worth knowing:
+
+- It reads `updates.json`, not `state.properties`, so a filter change cannot
+  make it stale. The one thing it does take from the map is whether a property
+  is present at all, for the `Map` link.
+- `psfText()` defaults to the **active basis**. Every call in this panel passes
+  `"sale"` explicitly, because the feed is sale data in both modes — left to
+  default, every psf in it would render with rent's two decimals the moment
+  someone flipped the Rent chip. Same trap as §13.3.
+
+The panel's own source chip scopes everything inside it, headline figures and
+the backfill note alike (§5.19).

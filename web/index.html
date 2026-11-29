@@ -12,7 +12,7 @@
 <!-- Bump ?v= whenever app.js or style.css changes. Without it a browser (or a
      Pages CDN edge) can serve a stale script against fresh markup, which fails
      in confusing ways rather than cleanly. -->
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -67,11 +67,20 @@
               aria-pressed="false" title="Show primary schools and their P1 distance rings">
         <span class="btn-glyph" aria-hidden="true">◎</span>Schools
       </button>
-      <!-- The overlay is ~700 KB over the wire, so it is fetched on first use
-           rather than at boot. Disabled until that fetch has a file to offer. -->
+      <!-- The overlay is ~3.8 MB over the wire (eight planning areas, 33k
+           parcels), so it is fetched on first use rather than at boot.
+           Disabled until that fetch has a file to offer. -->
       <button type="button" class="btn btn--ghost" id="landToggle"
               aria-pressed="false" title="Show URA Master Plan 2025 land use">
         <span class="btn-glyph" aria-hidden="true">▦</span>Land use
+      </button>
+      <!-- Reads updates.json, not the filters: this answers "what arrived"
+           and a period filter that hid new sales would defeat it. §13.10. -->
+      <button type="button" class="btn btn--ghost" id="newsToggle"
+              aria-pressed="false" aria-controls="newsPanel"
+              title="Transactions that appeared in the data since earlier refreshes">
+        <span class="btn-glyph" aria-hidden="true">◴</span>What's new<span
+          class="btn-badge" id="newsCount" hidden>0</span>
       </button>
       <button type="button" class="btn btn--ghost" id="compareToggle"
               aria-pressed="false" aria-controls="compareBar"
@@ -221,6 +230,30 @@
     <div class="cmp-cols" id="compareBody"></div>
   </section>
 
+  <!-- A feed, not a filtered view: its own scope and source chips, and
+       deliberately absent from refreshDetailViews(). §13.10. -->
+  <section class="news" id="newsPanel" hidden aria-label="Newly added transactions">
+    <div class="news-head">
+      <h2 class="cmp-title">What's new<span class="cmp-scope" id="newsScope"></span></h2>
+      <div class="chips" id="newsRangeChips" role="group" aria-label="How far back">
+        <button type="button" class="chip is-on" data-newsrange="latest"
+                aria-pressed="true">Latest refresh</button>
+        <button type="button" class="chip" data-newsrange="30" aria-pressed="false">30 days</button>
+        <button type="button" class="chip" data-newsrange="90" aria-pressed="false">90 days</button>
+        <button type="button" class="chip" data-newsrange="365" aria-pressed="false">1 year</button>
+      </div>
+      <div class="chips" id="newsSourceChips" role="group" aria-label="Property type">
+        <button type="button" class="chip is-on" data-newssource="ALL"
+                aria-pressed="true">All</button>
+        <button type="button" class="chip" data-newssource="URA" aria-pressed="false">Private</button>
+        <button type="button" class="chip" data-newssource="HDB" aria-pressed="false">HDB</button>
+      </div>
+      <button type="button" class="panel-close" id="newsClose"
+              aria-label="Close what's new">&times;</button>
+    </div>
+    <div class="news-body" id="newsBody"></div>
+  </section>
+
   <aside class="panel" id="panel" hidden aria-live="polite">
     <div class="panel-grab" aria-hidden="true"></div>
     <button type="button" class="panel-close" id="panelClose" aria-label="Close details">&times;</button>
@@ -233,6 +266,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>

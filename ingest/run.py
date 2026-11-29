@@ -43,6 +43,7 @@ WATCHLIST = Path("config/watchlist.yaml")
 DEFAULT_PRIVATE_TYPES = ("CONDOMINIUM", "APARTMENT", "EXECUTIVE CONDOMINIUM")
 SCHOOLS_JSON = Path("web/schools.json")
 MASTERPLAN_JSON = Path("web/masterplan.json")
+UPDATES_JSON = Path("web/updates.json")
 FIXTURES = Path("tests/fixtures")
 
 
@@ -274,10 +275,17 @@ def _projects_in_areas(
             candidates.append(proj)
 
         for proj in candidates:
-            name = (proj.get("project") or "").strip()
+            raw_name = (proj.get("project") or "").strip()
             street = (proj.get("street") or "").strip()
+            name = ura_mod.display_name(raw_name, street)
+            # A placeholder is not in OneMap's gazetteer, so the street is the
+            # only rung that can resolve; see ura.is_placeholder.
+            queries = (
+                (street,) if ura_mod.is_placeholder(raw_name)
+                else (raw_name, f"{raw_name} {street}".strip(), street)
+            )
             found = None
-            for query in (name, f"{name} {street}".strip(), street):
+            for query in queries:
                 if query:
                     found = geocoder.lookup(query)
                 if found:
@@ -397,7 +405,12 @@ def geocode_missing(
 
     for name, group in by_name.items():
         address = group[0].address
-        if source == SOURCE_URA:
+        if source == SOURCE_URA and ura_mod.is_placeholder(name):
+            # Placeholder names are never in the gazetteer and failures are
+            # not cached, so the name rungs would cost two throttled lookups
+            # per street on every run. ura.is_placeholder explains why.
+            candidates = [address]
+        elif source == SOURCE_URA:
             # OneMap indexes condo names, so the project name is the best key;
             # the street is the fallback when the name isn't in their gazetteer.
             candidates = [name, f"{name} {address}".strip(), address]
@@ -737,6 +750,7 @@ def main(argv: list[str] | None = None) -> int:
              "overlay (only needed after a new plan is gazetted)",
     )
     parser.add_argument("--masterplan-out", default=str(MASTERPLAN_JSON))
+    parser.add_argument("--updates-out", default=str(UPDATES_JSON))
     parser.add_argument("--no-csv", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
@@ -792,6 +806,9 @@ def main(argv: list[str] | None = None) -> int:
             if e.get("top_year") and e.get("project")
         }
         store.export_json(args.json_out, top_years=top_years)
+        # After the upsert, so this run's own new rows are in it. Reads only
+        # the local database — no network, nothing to degrade.
+        store.export_updates(args.updates_out)
         if not args.no_csv:
             store.export_csv()
         summarize(txns, added, updated, store)

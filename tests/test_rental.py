@@ -186,10 +186,9 @@ def test_rentals_are_collected_after_transactions_are_stored(tmp_path, monkeypat
     from ingest import run as run_mod
 
     db = tmp_path / "fresh.db"
-    argv = ["--from-fixtures", "--no-csv", "--skip-schools",
-            "--db", str(db), "--json-out", str(tmp_path / "out.json")]
+    argv = fixture_argv(tmp_path, db)
     monkeypatch.setattr(run_mod, "MASTERPLAN_JSON", tmp_path / "mp.json")
-    run_mod.main(argv + ["--masterplan-out", str(tmp_path / "mp.json")])
+    run_mod.main(argv)
 
     with Store(db) as store:
         txns = store.conn.execute(
@@ -201,4 +200,54 @@ def test_rentals_are_collected_after_transactions_are_stored(tmp_path, monkeypat
     assert rents > 0, (
         "no HDB rentals on a fresh database: the rental step ran before the "
         "transactions it derives floor areas from were written"
+    )
+
+
+# --- fixture runs must not touch the committed site -------------------------
+
+def fixture_argv(tmp_path, db) -> list[str]:
+    """Every output a run writes, redirected into tmp.
+
+    Kept in one place because the obvious failure is silent: an export added
+    to `run.py` defaults to its real path under `web/`, and a test that runs
+    the pipeline then overwrites the committed site with fixture data. That
+    is exactly how `web/updates.json` came to hold 207 rows of test fixture
+    instead of the real archive. `test_a_fixture_run_leaves_web_alone` is the
+    guard; this is the list it guards.
+    """
+    return [
+        "--from-fixtures", "--no-csv",
+        "--db", str(db),
+        "--json-out", str(tmp_path / "out.json"),
+        "--updates-out", str(tmp_path / "updates.json"),
+        "--schools-out", str(tmp_path / "schools.json"),
+        "--masterplan-out", str(tmp_path / "mp.json"),
+    ]
+
+
+def test_a_fixture_run_leaves_web_alone(tmp_path, monkeypatch):
+    """A run with every output redirected must not write into `web/`.
+
+    This fails the moment someone adds an export to `run.py` without giving
+    it a flag and adding that flag to `fixture_argv` — which is the whole
+    point, because the symptom otherwise is a committed site quietly
+    replaced by fixture data and noticed only in the browser.
+    """
+    from ingest import run as run_mod
+
+    web = Path("web")
+    before = {f: (f.stat().st_mtime_ns, f.stat().st_size)
+              for f in sorted(web.glob("*.json"))}
+    assert before, "no web/*.json to guard — is the test running from the repo root?"
+
+    monkeypatch.setattr(run_mod, "MASTERPLAN_JSON", tmp_path / "mp.json")
+    run_mod.main(fixture_argv(tmp_path, tmp_path / "guard.db"))
+
+    after = {f: (f.stat().st_mtime_ns, f.stat().st_size)
+             for f in sorted(web.glob("*.json"))}
+    changed = sorted(str(f) for f in before if before[f] != after.get(f))
+    assert not changed, (
+        "a fixture run rewrote committed site data: "
+        + ", ".join(changed)
+        + " — give the new export a --flag and add it to fixture_argv()"
     )

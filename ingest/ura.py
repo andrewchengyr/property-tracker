@@ -181,6 +181,47 @@ class URAClient:
         return projects
 
 
+# URA does not always name a project. Two strings in the feed are placeholders
+# standing in for "an unnamed building of this kind", and both span the whole
+# island: LANDED HOUSING DEVELOPMENT covers 778 streets across 23 districts,
+# RESIDENTIAL APARTMENTS 88 streets across 15. Every other name in the feed
+# maps to exactly one street.
+#
+# That matters because a property is keyed by its name everywhere downstream.
+# Left alone, one unnamed walk-up geocoding inside a watched planning area
+# pulls in every other transaction sharing the placeholder — a 263-transaction
+# property pinned at whichever street happened to be geocoded first, hundreds
+# of metres to several kilometres from most of its own sales. Toa Payoh and
+# Bishan never exposed this; adding the Geylang area did, because the Geylang
+# walk-ups are overwhelmingly unnamed.
+#
+# Qualifying the name with the street splits them back into one property per
+# building, which is what they are.
+PLACEHOLDER_NAMES = frozenset({"RESIDENTIAL APARTMENTS", "LANDED HOUSING DEVELOPMENT"})
+
+
+def display_name(project: str, street: str) -> str:
+    """The identity a property is keyed by — the project name, except for
+    URA's placeholders, which are qualified with the street."""
+    name = (project or "").strip()
+    road = (street or "").strip()
+    if name.upper() in PLACEHOLDER_NAMES and road:
+        return f"{name} ({road})"
+    return name
+
+
+def is_placeholder(name: str) -> bool:
+    """True for a placeholder name, qualified or not.
+
+    Callers use this to geocode by street alone. OneMap has no entry for
+    "RESIDENTIAL APARTMENTS" and never will, and `Geocoder` does not cache a
+    failure — so trying the name first burns two throttled lookups per street
+    on every run, for ever.
+    """
+    n = (name or "").strip().upper()
+    return any(n == p or n.startswith(f"{p} (") for p in PLACEHOLDER_NAMES)
+
+
 def matches_watchlist(project_name: str, wanted: Iterable[str]) -> bool:
     """Case-insensitive substring match, as the spec specifies."""
     name = (project_name or "").strip().lower()
@@ -216,12 +257,12 @@ def normalize(
     matched_names: set[str] = set()
 
     for proj in projects:
-        name = (proj.get("project") or "").strip()
+        street = (proj.get("street") or "").strip()
+        name = display_name((proj.get("project") or "").strip(), street)
         if name.upper() not in exact and not matches_watchlist(name, wanted):
             continue
         matched_names.add(name)
 
-        street = (proj.get("street") or "").strip()
         segment = (proj.get("marketSegment") or "").strip()
 
         for txn in proj.get("transaction") or []:
