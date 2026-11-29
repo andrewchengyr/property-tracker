@@ -20,6 +20,8 @@ from typing import Any
 
 import requests
 
+from .http import json_body
+
 log = logging.getLogger(__name__)
 
 AREAS_URL = "https://www.onemap.gov.sg/api/public/popapi/getAllPlanningarea"
@@ -87,7 +89,7 @@ def load(token: str | None = None, cache: Path = CACHE,
             session = session or requests.Session()
             r = session.get(AREAS_URL, headers={"Authorization": token}, timeout=TIMEOUT)
             r.raise_for_status()
-            raw = r.json().get("SearchResults") or []
+            raw = json_body(r).get("SearchResults") or []
             cache.parent.mkdir(parents=True, exist_ok=True)
             cache.write_text(json.dumps(raw))
             log.info("planning areas: fetched %d and cached", len(raw))

@@ -12,7 +12,7 @@ GitHub Actions (Mon 04:00 SGT).
 ## Quick orientation
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 192 tests, offline, ~0.8s
+.venv/bin/python -m pytest tests/ -q          # 199 tests, offline, ~0.8s
 .venv/bin/python -m ingest.run --from-fixtures # offline run, no credentials
 .venv/bin/python -m ingest.run                 # live run
 python3 -m http.server 8123 --directory web    # then open localhost:8123
@@ -83,16 +83,35 @@ Add or remove properties by editing `config/watchlist.yaml` — no code changes.
   them old). They are split *per transaction* by the first_seen−txn_date gap,
   never per batch — 409 of those Geylang rows were genuinely recent sales.
   Backfill is reported as coverage, in its own words. §5.19.
-- **The What's new panel is deliberately NOT in `refreshDetailViews()`.** It
-  answers "what arrived", not "what do the filters select", so the period
-  slider must not reach it. It has its own range and source chips. Every
-  `psfText()` call in it passes `"sale"` explicitly, or rent mode reformats
-  the whole feed. §13.10.
+- **The What's new panel IS in `refreshDetailViews()` — this reversed.** It
+  used to be deliberately outside the filter system; it is now scoped by every
+  filter, because the question is "what arrived, among what I'm shortlisting".
+  The original objection was real, so it is answered on screen, not designed
+  away: the hidden count is always printed when a filter is active, and the
+  empty state says "hidden by your filters" rather than "a quiet refresh is
+  normal" — those two look identical and mean opposite things. Two time axes
+  meet here: the panel's range chips scope by *arrival*, the period slider by
+  *transaction date*. Every `psfText()` call still passes `"sale"` explicitly,
+  which matters more now, not less — `setBasis` is a filter path, so it reaches
+  this panel. Size and price are skipped in rent mode, as everywhere. §13.10.
 - **A fixture run must not write into `web/`.** Every export path is a flag;
   `fixture_argv` in `tests/test_rental.py` redirects all of them, and
   `test_a_fixture_run_leaves_web_alone` fails if a committed `web/*.json`
   changes during a test. Adding an export without a redirect silently replaced
   the real `updates.json` with fixture data and no test noticed. §8.
+- **Never call `response.json()` — use `json_body()` from `ingest/http.py`.**
+  URA sends `application/json` with no charset, so requests sets the encoding
+  itself and `.json()` decodes through `.text` with `errors="replace"`. That
+  destroyed the É in `VERDÉ JOO CHIAT` and `ENCHANTÉ`, and because
+  `property_name` is part of the dedup key the damage outlived the fix: the
+  archive had to be rewritten in place (`scripts/repair_mojibake.py`) because
+  a plain re-pull would have *duplicated* those rows and reported them as new
+  sales. Test doubles must expose `content`, not just `.json()`. §5.20.
+- **A lease term in the hundreds is a perpetuity sentinel, not a countdown.**
+  URA uses `999`, `9999` *and* `999999`. Three such rows out of 1,929 stretched
+  the lease slider to 10,000 years and made the histogram emit
+  `width="-0.65"`. Handled once, in `lease()`, which every lease read goes
+  through — never at the call sites. §6.2.
 - **Colour is validated against what is actually rendered.** For the map fills
   that means the colour composited over the basemap, not the solid hex — §6.1
   records why the obvious translucent design is not readable at any opacity.

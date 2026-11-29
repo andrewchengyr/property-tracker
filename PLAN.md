@@ -42,7 +42,7 @@ GitHub Actions (weekly cron) ───────┘
 
 **Current state:** 1,929 properties, 26,103 transactions (Jan 2017 – Nov 2026),
 182 primary schools, 33,364 land-use parcels across 8 planning areas, 2,678
-cached geocodes. 192 tests, all offline. 83 commits (45 of them automated
+cached geocodes. 199 tests, all offline. 83 commits (45 of them automated
 refreshes).
 
 ---
@@ -112,6 +112,9 @@ conversationally.
 | — | Geylang condos | — | Asked for as "Paya Lebar"; 260 projects, D13/14/15; exposed §5.17 |
 | — | Overlay caught up | — | Rebuilt to the watchlist's 8 areas, 8,695 → 33,364 parcels; §11 |
 | — | What's new feed | — | `updates.json` + panel; new sales vs backfill; §5.19, §13.10 |
+| — | Feed scoped by filters | — | Reverses §13.10; hidden count + empty state state the cause |
+| — | Encoding repair | — | `ingest/http.py`; archive rewritten in place; §5.20 |
+| — | Lease scale fixed | — | Perpetuity sentinels off the countdown; §6.2 |
 
 ---
 
@@ -129,6 +132,7 @@ conversationally.
 | `planning.py` | OneMap planning-area polygons + point-in-polygon |
 | `geocode.py` | OneMap token/search, SVY21→WGS84, cache-first `Geocoder` |
 | `datagov.py` | Shared retrying client for **both** data.gov.sg callers |
+| `http.py` | One JSON decoder for every source: UTF-8, CP1252 per bad byte (§5.20) |
 | `masterplan.py` | URA Master Plan 2025 land use: download, clip, bucket, shrink |
 | `store.py` | SQLite schema, migrations, idempotent upsert, JSON/CSV export |
 
@@ -554,6 +558,59 @@ Only sales strictly earlier count — URA dates everything to the first of the
 month, so including the same month would compare a batch of launch units
 against themselves.
 
+### 5.20 `Response.json()` destroys characters, and the damage is permanent
+
+URA serves `Content-Type: application/json` **with no charset**, so `requests`
+sets `Response.encoding` to utf-8 by itself. That one detail does the damage:
+`Response.json()` only runs its own UTF-8 detection when `encoding` is
+*unset*, so with it set the body is decoded through `Response.text`, which
+uses `errors="replace"`.
+
+The feed is almost entirely ASCII, but not quite. Two projects carry a bare
+CP1252 byte, `0xC9` for `É`:
+
+| batch | offset | bytes as served | what arrived |
+|---|---|---|---|
+| 3 | 8,727,435 | `VERD\xc9 JOO CHIAT` | `VERD\ufffd JOO CHIAT` |
+| 2 | 3,223,568 | `ENCHANT\xc9` | `ENCHANT\ufffd` |
+
+Only `VERDÉ JOO CHIAT` is watchlisted, so 11 rows were affected here. The name
+was wrong on screen and, worse, unfindable: searching for it matched nothing.
+
+**The fix is a decoder, not a patch at the call site.** `ingest/http.py`
+decodes strictly as UTF-8 and falls back to CP1252 *for the rejected bytes
+only*. Both obvious alternatives are wrong: decoding the whole body as CP1252
+mojibakes any genuine multi-byte UTF-8, and `errors="replace"` is what caused
+this. Every source goes through it, not just URA — the header behaviour is the
+same for all of them.
+
+**Why it could not be fixed by re-running the ingest.** `property_name` is
+part of `Transaction.dedup_key` (§5.3), so a corrected name hashes to a
+*different* key: a re-run would have inserted 11 repaired rows *alongside* the
+11 mangled ones, and because `first_seen` would be today, reported them as 11
+new sales in the updates feed (§5.19). The archive had to be rewritten in
+place instead — `scripts/repair_mojibake.py`, which rewrites `property_name`
+and `dedup_key` together, leaves `first_seen` alone, and refuses to run unless
+it can first reproduce every stored key exactly from the row's own columns.
+Corrected spellings come from the raw bytes of a live pull, never a guess. It
+is idempotent and does no DELETE, in keeping with `ingest/store.py`.
+
+**Order matters: the repair must land before the next live pull**, or that
+pull creates the duplicates the repair exists to prevent. Verified against the
+saved raw batch: all 11 keys now match rows already in the archive, so the
+next run updates them in place.
+
+Two consequences worth knowing:
+
+- **Test doubles must carry bytes.** The fakes answered `.json()` only, so
+  they would have passed while production mangled every non-ASCII character.
+  They now expose `content`, the same argument `tests/test_ballot.py` already
+  made for status and headers.
+- **Search had to become accent-insensitive.** This put real diacritics into
+  the data for the first time; `verde` typed on an ordinary keyboard would
+  otherwise miss `VERDÉ JOO CHIAT`. Both sides are NFD-folded, which covers
+  whatever URA sends next rather than just this one.
+
 ---
 
 ## 6. Colour decisions (all measured)
@@ -641,6 +698,49 @@ was the loudest visually. It sits at the chroma floor now (`#7c741c`, same
 hue), re-validated as a set. The validator scores separation, not dominance;
 that part still needs eyes.
 
+### 6.2 Three rows set the lease scale for all 1,929
+
+Not a colour decision, but the same lesson: the thing on screen is produced by
+arithmetic over the data, and a handful of outliers can make that arithmetic
+produce nonsense.
+
+The lease slider's ceiling is the longest lease present — deliberately, so the
+top of the track isn't dead travel. URA records perpetuity as a **sentinel
+term**, and uses more than one: `999`, `9999` and `999999 yrs lease commencing
+from …` all appear live. Three properties out of 1,929 carry them, and they:
+
+- stretched the slider to **10,000 years**, leaving 99% of the track dead —
+  the precise opposite of what capping it was for; and
+- made the histogram **2,000 bands** wide. It divides 100 units of viewBox
+  across the bands and subtracts a 0.7 gutter, so every bar came out
+  `width="-0.65"` and the console filled with
+  `<rect> attribute width: A negative value is not valid`.
+
+**Fixed in `lease()`, the one function every lease read goes through** — six
+call sites, so fixing it at the point of use would have been five chances to
+miss one. A term of `PERPETUAL_YEARS` (900) or more returns `yearsLeft: null`,
+which the rest of the app already knows how to handle: it is exactly how
+freehold behaves, passing any minimum and sitting off the scale. The scale is
+back to 100 years / 20 bands / `width="4.3"`.
+
+The term itself is not lost — `tenure_label` still reports `9999-year
+leasehold` verbatim in the property panel, the same way an unparseable tenure
+is surfaced as-is rather than guessed at.
+
+Two smaller things came out of it:
+
+- The regex was **silently truncating**. Unanchored, `\d{2,4}` matched the
+  last four digits of `999999` and reported a 9999-year term — a wrong number
+  plausible enough to survive review. It is now pinned with a lookbehind and
+  widened to six digits: the whole number is read, or none of it.
+- The bar gutter is **clamped** (`min(0.7, w/4)`). The perpetuity fix removes
+  the known cause, but an attribute that throws in the console is not worth
+  leaving one datum away from.
+
+The off-scale chip still reads `+N freehold` for brevity; its tooltip names
+all three kinds that land there — freehold, a lease measured in centuries, and
+a tenure the source never states.
+
 ---
 
 ## 7. Frontend behaviour worth not breaking
@@ -717,7 +817,7 @@ that part still needs eyes.
 
 ## 8. Testing
 
-`.venv/bin/python -m pytest tests/ -q` — **192 tests, ~0.8s, all offline.**
+`.venv/bin/python -m pytest tests/ -q` — **199 tests, ~0.8s, all offline.**
 No test touches the network; fixtures live in `tests/fixtures/`.
 
 **A fixture run must not write into `web/`.** Every output path is a flag, and
@@ -731,6 +831,14 @@ browser, which is the worst kind of failure to rely on noticing.
 Fixture values are **synthetic** but field names and shapes mirror the real
 APIs exactly, and each file deliberately contains records the filters should
 *reject*. See `tests/fixtures/README.md`.
+
+**A test double must carry what production reads.** The response fakes
+answered `.json()` and nothing else, so when the decoder moved to reading
+`response.content` (§5.20) they would have gone on passing while every
+non-ASCII character in the real feed was destroyed. They expose `content`
+now. `tests/test_ballot.py` had already made this argument for status and
+headers — "a double that omits them hides a real AttributeError behind a
+passing test" — and it generalises.
 
 Regression tests exist for every §5 item that bit once. Keep it that way.
 
@@ -910,10 +1018,11 @@ is just the one-element case rather than a separate mode.
   names are not short numbers, so the catchment table overrides it — without
   that, long names run over the distance column instead of wrapping.
 
-**`refreshDetailViews()` now refreshes three views, not two.** The catchment
+**`refreshDetailViews()` now refreshes four views, not two.** The catchment
 table is built from `visibleProperties()` and their median psf, so it goes
 stale on every filter and period change exactly like the panel and the compare
-drawer. This list is the single place that knowledge lives; it has been the
+drawer. The updates feed joined the list when it became filter-scoped
+(§13.10). This list is the single place that knowledge lives; it has been the
 source of the same bug twice already (§7), so **anything new that reads the
 filters belongs in it.**
 
@@ -1081,30 +1190,64 @@ state the reason, never a blank or a zero.
 
 ---
 
-### 13.10 The "What's new" panel is deliberately outside the filter system
+### 13.10 The "What's new" panel is filter-scoped — and says so
 
-§12.3 says every view that reads the filters must be refreshed in
-`refreshDetailViews()`, and that the list has already been the source of the
-same bug twice. The updates panel is **not** in that list, and that is the
-decision, not an oversight.
+This reverses the panel's original rule, so the reasoning on both sides is
+worth keeping.
 
-Every other view answers "what do the filters select". This one answers "what
-arrived since last week". Wiring it to the global filters would mean the
-default 1Y period hides a backfilled 2022 sale, and a reader who had narrowed
-to a price band sees an empty panel — the controls would suppress exactly what
-the panel exists to surface. So it reads `state.news` only, and carries its
-own range and source chips.
+**It was built outside the filter system on purpose.** Every other view
+answers "what do the filters select"; this one answered "what arrived since
+last week", and wiring it to the global filters would mean the default 1Y
+period hides a backfilled 2022 sale while a reader who had narrowed to a price
+band sees an empty panel — the controls suppressing exactly what the panel
+exists to surface.
 
-The cost of standing outside the system is that the rule protecting the others
-does not protect this one, so two things are worth knowing:
+**It is now in the filter system**, because the question people actually
+bring to it is narrower: *what arrived, among the stock I am shortlisting*. A
+reader filtered to 5-room flats over 1,200 sqft does not want this week's
+condo caveats. So `refreshDetailViews()` renders it (§12.3) and every filter
+reaches it — source, models, lease, period, size and price.
 
-- It reads `updates.json`, not `state.properties`, so a filter change cannot
-  make it stale. The one thing it does take from the map is whether a property
-  is present at all, for the `Map` link.
+What makes that safe is that **the original objection was real and is
+answered explicitly on screen**, not designed away:
+
+- The **hidden count is always printed** when any filter is active —
+  "250 of 409 … hidden by your 2 active filters" — and so is the reassuring
+  case, "All 409 … match your 1 active filter". Silence would leave the reader
+  to infer which, and the inference is exactly the one that goes wrong.
+- When the filters hide **everything**, the empty state says so in those words
+  rather than "a quiet refresh is normal". A filtered-out feed and a genuinely
+  quiet week look identical and mean opposite things. The note is suppressed in
+  that case so the message is not stated twice in two voices.
+- **Two time axes meet here and they are not the same.** The panel's own range
+  chips scope by *arrival* — which refresh brought the row — and the period
+  slider by *transaction date*. Both apply. This is the one genuinely confusing
+  pairing in the panel, and the hidden count is what makes it legible.
+- The **badge stays unfiltered**. It reports what the refresh brought in, not
+  what the filters select; a badge that moved while you dragged a slider stops
+  reading as a notification. The panel reconciles the two.
+- The **backfill note cannot be filtered** — it is computed from the batch
+  totals (`backfill_of`, per source and area), not from the itemised rows, so
+  no size or model filter can narrow it. When a filter is active the note says
+  that outright rather than letting the number look filtered.
+
+Two things that did **not** change:
+
 - `psfText()` defaults to the **active basis**. Every call in this panel passes
   `"sale"` explicitly, because the feed is sale data in both modes — left to
   default, every psf in it would render with rent's two decimals the moment
-  someone flipped the Rent chip. Same trap as §13.3.
+  someone flipped the Rent chip. Same trap as §13.3. This matters more now, not
+  less: `setBasis` is a filter path (§13.8), so it reaches this panel.
+- Size and price are **skipped in rent mode**, exactly as `matchingTxns()`
+  skips them and `activeFilterCount()` declines to count them (§13.7). A rent
+  point has no price and no floor area; applying those bounds to the feed in
+  rent mode would empty it against fields the basis does not have.
 
-The panel's own source chip scopes everything inside it, headline figures and
-the backfill note alike (§5.19).
+Property-level filters are read off the matching marker. A feed row whose
+property is not in `data.json` is judged on source alone rather than hidden
+for facts we do not have — the same reasoning that lets an unknown lease pass
+any minimum.
+
+The panel's own source chip still scopes everything inside it, headline
+figures and the backfill note alike (§5.19); it is applied before the global
+filters, so the two compose rather than override each other.

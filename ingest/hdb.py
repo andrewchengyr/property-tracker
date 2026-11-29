@@ -15,6 +15,7 @@ from typing import Any, Iterable
 import requests
 
 from . import datagov
+from .http import json_body
 from .models import SOURCE_HDB, Transaction, parse_hdb_month
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ class HDBClient:
                 },
                 session=self.session,
             )
-            payload = r.json()
+            payload = json_body(r)
             if not payload.get("success", True):
                 raise HDBError(f"datastore_search failed: {payload!r}")
 

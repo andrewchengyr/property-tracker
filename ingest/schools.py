@@ -19,6 +19,7 @@ from typing import Any, Iterable
 import requests
 
 from . import datagov
+from .http import json_body
 
 log = logging.getLogger(__name__)
 # "School Directory and Information"
@@ -59,7 +60,7 @@ def fetch_directory(session: requests.Session | None = None) -> list[dict[str, A
             {"resource_id": RESOURCE_ID, "limit": PAGE_SIZE, "offset": offset},
             session=session,
         )
-        payload = r.json()
+        payload = json_body(r)
         if not payload.get("success", True):
             raise SchoolsError(f"school directory request failed: {payload!r}")
 

@@ -30,6 +30,8 @@ from typing import Any, Iterable
 
 import requests
 
+from .http import decode_body
+
 log = logging.getLogger(__name__)
 
 URL = ("https://www.moe.gov.sg/primary/p1-registration/"
@@ -118,7 +120,7 @@ def fetch(session: requests.Session | None = None, url: str = URL) -> str:
         # page ignores unknown parameters.
         r = session.get(f"{url}?cb={attempt}", headers=headers, timeout=TIMEOUT)
         r.raise_for_status()
-        last = r.text
+        last = decode_body(r.content)
         if any(m in last for m in WAF_MARKERS):
             raise BlockedError(
                 f"MOE served an AWS WAF bot challenge (HTTP {r.status_code}, "

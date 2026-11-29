@@ -1382,6 +1382,25 @@ body.filters-closed .filters--more { display: none; }
 
 .news-note strong { color: var(--text-primary); font-weight: 650; }
 
+/* The filter state of the feed. Tinted differently from .news-note on
+   purpose: that one explains the data, this one explains what the reader's
+   own controls are hiding, and the two appear together often enough that
+   sharing a style would read as one paragraph. */
+.news-filtered {
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  /* --accent-soft, not --page: this box is about the reader's own controls,
+     and the accent tint is the same signal the filter chips carry. Defined in
+     both modes (12% blue light, 18% dark) over the panel surface. */
+  background: var(--accent-soft);
+  border: 1px solid var(--gridline);
+  border-radius: 5px;
+}
+.news-filtered strong { color: var(--text-primary); font-weight: 650; }
+
 /* ── cadence strip ── */
 
 .news-cadence { margin-bottom: 14px; }

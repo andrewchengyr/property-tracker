@@ -33,6 +33,8 @@ from typing import Any, Iterable
 
 import requests
 
+from .http import json_body
+
 log = logging.getLogger(__name__)
 
 # "Master Plan 2025 Land Use layer" on data.gov.sg. Free, no credentials.
@@ -158,7 +160,7 @@ def download_url(session: requests.Session | None = None) -> str:
     session = session or requests.Session()
     r = session.get(POLL_URL.format(DATASET_ID), timeout=TIMEOUT)
     r.raise_for_status()
-    payload = r.json()
+    payload = json_body(r)
     url = ((payload or {}).get("data") or {}).get("url")
     if not url:
         raise MasterPlanError(
@@ -173,7 +175,7 @@ def fetch(session: requests.Session | None = None) -> list[dict[str, Any]]:
     log.info("master plan: downloading (181 MB, this takes a while)")
     r = session.get(url, timeout=DOWNLOAD_TIMEOUT)
     r.raise_for_status()
-    features = (r.json() or {}).get("features") or []
+    features = (json_body(r) or {}).get("features") or []
     if not features:
         raise MasterPlanError("master plan download contained no features")
     log.info("master plan: %d parcels island-wide", len(features))

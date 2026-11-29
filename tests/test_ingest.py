@@ -18,6 +18,7 @@ from ingest import planning
 from ingest import schools as schools_mod
 from ingest import ura as ura_mod
 from ingest.geocode import Geocoder, first_latlng, svy21_to_wgs84
+from ingest.http import decode_body, json_body
 from ingest.models import (
     SOURCE_HDB,
     SOURCE_URA,
@@ -85,6 +86,19 @@ def test_ura_tenure_parsing(tenure, label, start, years):
     assert f["tenure_label"] == label
     assert f["lease_start"] == start
     assert f["lease_years"] == years
+
+
+def test_a_six_figure_term_is_read_whole_not_truncated():
+    """URA writes perpetuity with more than one sentinel; 999999 is one of
+    them (`999999 yrs lease commencing from 1963`, live in batch 2).
+
+    Unanchored, the old `\\d{2,4}` matched the *last four* digits and reported
+    a 9999-year term — a wrong number that looked plausible enough to survive
+    review. The lookbehind makes it read the whole number or none of it.
+    """
+    f = lease_facts(SOURCE_URA, "999999 yrs lease commencing from 1963")
+    assert f["lease_years"] == 999999
+    assert f["lease_start"] == 1963
 
 
 def test_hdb_lease_comes_from_commencement_not_remaining():
@@ -279,6 +293,13 @@ class _FakeResponse:
     def json(self):
         return self._payload
 
+    @property
+    def content(self):
+        """Real responses carry bytes, and `json_body` decodes them — a double
+        that only answers `.json()` would pass while production mangled every
+        non-ASCII character in the body (§5.20)."""
+        return json.dumps(self._payload).encode("utf-8")
+
     def raise_for_status(self):
         if self.status_code >= 400:
             raise RuntimeError(f"HTTP {self.status_code}")
@@ -397,6 +418,13 @@ class _DGResponse:
 
     def json(self):
         return self._payload
+
+    @property
+    def content(self):
+        """Real responses carry bytes, and `json_body` decodes them — a double
+        that only answers `.json()` would pass while production mangled every
+        non-ASCII character in the body (§5.20)."""
+        return json.dumps(self._payload).encode("utf-8")
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -711,7 +739,10 @@ def test_download_url_reads_the_poll_response(monkeypatch):
     class _R:
         status_code = 200
         def raise_for_status(self): pass
-        def json(self): return {"code": 0, "data": {"url": "https://example/x.geojson"}}
+        _payload = {"code": 0, "data": {"url": "https://example/x.geojson"}}
+        def json(self): return self._payload
+        @property
+        def content(self): return json.dumps(self._payload).encode("utf-8")
 
     class _S:
         def get(self, url, **kw): return _R()
@@ -722,7 +753,10 @@ def test_download_url_reads_the_poll_response(monkeypatch):
 def test_download_url_without_a_url_raises_rather_than_returning_none(monkeypatch):
     class _R:
         def raise_for_status(self): pass
-        def json(self): return {"code": 1, "data": {}, "errorMsg": "nope"}
+        _payload = {"code": 1, "data": {}, "errorMsg": "nope"}
+        def json(self): return self._payload
+        @property
+        def content(self): return json.dumps(self._payload).encode("utf-8")
 
     class _S:
         def get(self, url, **kw): return _R()
@@ -1339,3 +1373,74 @@ def test_only_the_last_year_of_transactions_is_itemised(store, tmp_path):
     assert len(payload["batches"]) == 2, "both refreshes still counted"
     assert [t["name"] for t in payload["fresh"]] == ["CURRENT"]
 
+
+
+# --------------------------------------------------------- body decoding ---
+#
+# URA serves `application/json` with no charset, which makes requests set
+# Response.encoding itself; Response.json() then goes through .text, which
+# decodes with errors="replace". The bytes below are copied verbatim from
+# batch 3 (offset 8,727,435) and batch 2 (offset 3,223,568) of a live pull.
+
+
+class _BytesResponse:
+    def __init__(self, raw: bytes):
+        self.content = raw
+
+
+def test_a_stray_cp1252_byte_in_a_json_body_is_recovered_not_replaced():
+    """The exact bytes URA serves for VERDÉ JOO CHIAT.
+
+    `errors="replace"` turned the É into U+FFFD, and because `property_name`
+    is part of the dedup key it was stored that way for good — wrong on
+    screen, and unfindable by searching for the name.
+    """
+    raw = b'{"project":"VERD\xc9 JOO CHIAT","street":"JOO CHIAT TERRACE"}'
+
+    assert json_body(_BytesResponse(raw))["project"] == "VERDÉ JOO CHIAT"
+    # The behaviour being guarded against, stated so the test documents it:
+    assert "\ufffd" in json.loads(raw.decode("utf-8", errors="replace"))["project"]
+
+
+def test_the_other_live_instance_decodes_too():
+    raw = b'{"project":"ENCHANT\xc9","street":"EVELYN ROAD"}'
+    assert json_body(_BytesResponse(raw))["project"] == "ENCHANTÉ"
+
+
+def test_genuine_utf8_survives_the_cp1252_fallback():
+    """The fallback must apply per rejected byte, not to the whole body.
+
+    Decoding everything as CP1252 would turn real multi-byte UTF-8 into
+    mojibake — a cure worse than the disease, since most of what these feeds
+    carry that isn't ASCII *is* properly encoded.
+    """
+    raw = '{"a":"café 日本 ✓"}'.encode("utf-8")
+    assert json_body(_BytesResponse(raw))["a"] == "café 日本 ✓"
+
+
+def test_a_body_mixing_both_encodings_keeps_both():
+    raw = b'{"a":"caf\xc9 \xe6\x97\xa5\xe6\x9c\xac"}'
+    assert json_body(_BytesResponse(raw))["a"] == "cafÉ 日本"
+
+
+def test_an_undefined_cp1252_byte_degrades_rather_than_crashing():
+    """0x81 is undefined in CP1252. A source degrades, it never crashes the
+    run — so this replaces the one byte and keeps the rest of the body."""
+    out = decode_body(b'{"a":"x\x81y"}')
+    assert json.loads(out)["a"].startswith("x") and json.loads(out)["a"].endswith("y")
+
+
+def test_ura_normalisation_keeps_the_accent_end_to_end():
+    """Guards the join, not just the decoder: the watchlist is matched on the
+    project name, so a mangled name silently fails to match its own entry."""
+    projects = json_body(_BytesResponse(
+        b'{"Status":"Success","Result":[{"project":"VERD\xc9 JOO CHIAT",'
+        b'"street":"JOO CHIAT TERRACE","marketSegment":"RCR","transaction":['
+        b'{"contractDate":"0726","price":"2948000","area":"114",'
+        b'"propertyType":"Apartment","typeOfSale":"1","district":"15",'
+        b'"floorRange":"01-05","noOfUnits":"1","tenure":"Freehold",'
+        b'"typeOfArea":"Strata"}]}]}'
+    ))["Result"]
+
+    txns = ura_mod.normalize(projects, ["VERDÉ JOO CHIAT"], svy21_to_wgs84)
+    assert [t.property_name for t in txns] == ["VERDÉ JOO CHIAT"]

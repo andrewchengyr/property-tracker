@@ -96,7 +96,14 @@ def parse_ura_contract_date(mmyy: str) -> date:
 
 
 # "99 yrs lease commencing from 2008", "999 yrs lease commencing from 1875"
-_TENURE_RE = re.compile(r"(\d{2,4})\s*yrs?\s*lease\s*commencing\s*from\s*(\d{4})", re.I)
+#
+# The lookbehind matters: unanchored, `\d{2,4}` matched the *last four* digits
+# of "999999 yrs lease commencing from 1963" and reported a 9999-year term for
+# a 999999-year one. Widened to 6 digits and pinned to the start of the number
+# so the whole term is read or none of it is.
+_TENURE_RE = re.compile(
+    r"(?<!\d)(\d{2,6})\s*yrs?\s*lease\s*commencing\s*from\s*(\d{4})", re.I
+)
 
 
 def lease_facts(source: str, tenure: str, raw: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -19,6 +19,7 @@ from typing import Any, Callable, Iterable
 
 import requests
 
+from .http import json_body
 from .models import SOURCE_URA, Transaction, parse_ura_contract_date
 
 log = logging.getLogger(__name__)
@@ -107,7 +108,7 @@ class URAClient:
                 break
 
             r.raise_for_status()
-            payload = r.json()
+            payload = json_body(r)
             if payload.get("Status") != "Success" or not payload.get("Result"):
                 raise URAError(f"token request rejected: {payload!r}")
 
@@ -143,7 +144,7 @@ class URAClient:
             return self._remint_and_retry(batch)
 
         r.raise_for_status()
-        payload = r.json()
+        payload = json_body(r)
         if payload.get("Status") != "Success":
             message = str(payload.get("Message", ""))
             # URA reports an expired token as HTTP 200 with the failure in the

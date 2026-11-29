@@ -415,6 +415,26 @@
     };
   }
 
+  /** A term measured in centuries is not a countdown.
+   *
+   *  URA records perpetuity as a sentinel term, and uses more than one: 999,
+   *  9999 and 999999 all appear in the live feed. For every question this app
+   *  asks, such a lease behaves exactly like freehold — it clears any minimum,
+   *  and "years left" is not a number anyone is weighing.
+   *
+   *  Excluding them from `yearsLeft` is also what keeps the lease *scale*
+   *  honest. The slider's ceiling is the longest lease present, so three
+   *  sentinel rows out of 1,929 stretched it to 10,000 years and left 99% of
+   *  the track dead travel; the histogram divides 100 units of width across
+   *  the bands, so the same three rows made it 2,000 bands wide and every bar
+   *  came out `width="-0.65"`. Handled here, in the one function every lease
+   *  read goes through, rather than at the six call sites. §6.2
+   *
+   *  The term itself is not lost: `tenure_label` still reports it verbatim in
+   *  the property panel, the same way an unparseable tenure is surfaced as-is
+   *  rather than guessed at. */
+  const PERPETUAL_YEARS = 900;
+
   /** Lease position as of today, so the countdown stays right between runs. */
   function lease(prop) {
     const label = prop.tenure_label || "";
@@ -422,6 +442,10 @@
       return { label, yearsLeft: null, expiry: null };
     }
     const expiry = prop.lease_start + prop.lease_years;
+    // Perpetual: keep the expiry (it is a true fact) but no countdown.
+    if (prop.lease_years >= PERPETUAL_YEARS) {
+      return { label, expiry, yearsLeft: null };
+    }
     const now = new Date();
     const elapsed = (now - Date.parse(`${prop.lease_start}-01-01`)) / MS_PER_YEAR;
     return { label, expiry, yearsLeft: Math.max(0, prop.lease_years - elapsed) };
@@ -1384,16 +1408,27 @@
   let results = [];
   let highlight = -1;
 
+  /** Accent-insensitive comparison key.
+   *
+   *  Fixing the decoder (§5.20) put real diacritics into the data for the
+   *  first time — VERDÉ JOO CHIAT, where there had been a replacement
+   *  character. Matching on the raw string then means the only people who can
+   *  find it are the ones who type É, so both sides are folded. Decompose and
+   *  drop the combining marks rather than listing substitutions: it covers
+   *  every accent URA might send next, not just this one. */
+  const fold = (s) => (s || "").normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "").toLowerCase();
+
   function searchProperties(query) {
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     if (!q) return [];
     // Name first, then address, so typing a condo name doesn't bury it under
     // every block on the same street.
     const byName = [], byAddress = [];
     for (const p of state.properties) {
       if (comparedIndex(p.id) !== -1) continue;            // already chosen
-      if (p.name.toLowerCase().includes(q)) byName.push(p);
-      else if ((p.address || "").toLowerCase().includes(q)) byAddress.push(p);
+      if (fold(p.name).includes(q)) byName.push(p);
+      else if (fold(p.address).includes(q)) byAddress.push(p);
     }
     return [...byName, ...byAddress].slice(0, 8);
   }
@@ -1611,13 +1646,28 @@
   /** The updates feed: transactions that appeared in the data since earlier
    *  refreshes, read from updates.json.
    *
-   *  **Deliberately absent from refreshDetailViews().** Every other view on
-   *  screen answers "what do the filters select"; this one answers "what
-   *  arrived". Scoping it by the period slider would mean a reader sitting on
-   *  the default 1Y never sees a backfilled 2022 sale, and one on a narrow
-   *  range sees nothing at all — the filters would hide precisely what this
-   *  panel exists to surface. So it carries its own range and source chips
-   *  and reads `state.news` alone. §13.10.
+   *  **Scoped by the global filters, and refreshed from
+   *  refreshDetailViews().** The question it answers is "what arrived, among
+   *  the stock I'm shortlisting" — a reader filtered to 5-room flats over
+   *  1,200 sqft does not want this week's condo caveats. Two time axes meet
+   *  here and they are not the same: the panel's own range chips scope by
+   *  *arrival* (which refresh brought the row), the period slider by
+   *  *transaction date*. Both apply.
+   *
+   *  That crossing is why the filtered count is always stated. Narrow the
+   *  period and this panel can legitimately empty out while the badge still
+   *  reads 409 — so the hidden count and the active-filter count are printed
+   *  rather than left for the reader to infer, and the empty state names the
+   *  filters as the cause instead of blaming a quiet week. The badge itself
+   *  stays unfiltered on purpose: it reports what the refresh brought in, not
+   *  what the current filters select, and a badge that moved while you dragged
+   *  a slider would stop reading as a notification. §13.10.
+   *
+   *  `state.basis` is the one control that must NOT reach this panel: every
+   *  psf here is a sale psf, so each call passes `"sale"` explicitly. Rent
+   *  mode would otherwise reformat the whole feed to two decimals, and the
+   *  size and price filters — which do not exist on a rent point — are
+   *  skipped in rent mode exactly as matchingTxns() skips them.
    *
    *  The feed also separates genuinely new sales from coverage backfill,
    *  because the ingest does: see `Store.export_updates`. Four thousand
@@ -1668,18 +1718,61 @@
     return batches.filter((b) => b.date >= floor).map((b) => b.date);
   }
 
+  /** Does a feed row survive the *global* filters? The panel's own range and
+   *  source chips are applied by newsInScope(); this is the map's filter set.
+   *
+   *  Property-level filters need the property, so they are read off the
+   *  matching marker. A feed row with no property in data.json can only be
+   *  judged on what the row itself carries, so it is judged on source alone
+   *  rather than hidden for facts we don't have — the same reasoning that
+   *  lets an unknown lease pass any minimum. */
+  function newsPassesFilters(t, prop) {
+    if (prop) {
+      if (!passesProperty(prop)) return false;
+    } else if (state.source !== "ALL" && t.source !== state.source) {
+      return false;
+    }
+
+    const [from, to] = rangeBounds();
+    if (t.date < from || t.date > to) return false;
+
+    // Disabled in rent mode, where they narrow nothing and are not counted as
+    // active filters either.
+    if (!isRent()) {
+      const { minSqft, maxSqft, minPrice, maxPrice } = state;
+      if (minPrice != null && !(t.price >= minPrice)) return false;
+      if (maxPrice != null && !(t.price <= maxPrice)) return false;
+      if (minSqft != null || maxSqft != null) {
+        // No area means no way to satisfy a size bound, as on the map.
+        if (t.sqft == null) return false;
+        if (minSqft != null && t.sqft < minSqft) return false;
+        if (maxSqft != null && t.sqft > maxSqft) return false;
+      }
+    }
+    return true;
+  }
+
+  /** id → property, built once per render. The feed itemises a year of sales
+   *  (3,166 rows today) and every one needs its property for the filters
+   *  above, so a linear scan per row would be ~6M comparisons. */
+  const propIndex = () => new Map(state.properties.map((p) => [p.id, p]));
+
+  /** Feed rows under the panel's own chips, before the global filters. */
+  function newsInScope() {
+    const dates = new Set(newsScopeDates());
+    const src = state.newsSource;
+    return (state.news?.fresh || []).filter((t) =>
+      dates.has(t.seen) && (src === "ALL" || t.source === src));
+  }
+
   /** New sales in scope, grouped by property.
    *
    *  Grouped because one launch is one story: Thomson Reserve put 822 units
    *  into a single week, and ungrouped it would have pushed every other sale
    *  in that refresh off the screen. */
-  function newsGroups() {
-    const dates = new Set(newsScopeDates());
-    const src = state.newsSource;
+  function newsGroups(rows, index) {
     const by = new Map();
-    for (const t of state.news?.fresh || []) {
-      if (!dates.has(t.seen)) continue;
-      if (src !== "ALL" && t.source !== src) continue;
+    for (const t of rows) {
       let g = by.get(t.id);
       if (!g) {
         by.set(t.id, g = {
@@ -1696,7 +1789,7 @@
       g.vs = vs.length ? median(vs) : null;
       g.newest = g.txns[0].date;
       g.oldest = g.txns[g.txns.length - 1].date;
-      g.onMap = state.properties.some((p) => p.id === g.id);
+      g.onMap = index.has(g.id);
     }
     // Most sales first — a block of activity is the week's story. Ties go to
     // the most recent sale.
@@ -1714,7 +1807,14 @@
     const batches = state.news.batches || [];
     const scope = newsScopeDates();
     const inScope = batches.filter((b) => scope.includes(b.date));
-    const groups = newsGroups();
+    const index = propIndex();
+    const scoped = newsInScope();
+    const kept = scoped.filter((t) => newsPassesFilters(t, index.get(t.id)));
+    const hidden = scoped.length - kept.length;
+    const groups = newsGroups(kept, index);
+    // When the filters hide the lot, the table's empty state says so in full;
+    // printing the note as well states it twice in two voices.
+    const allHidden = hidden > 0 && hidden === scoped.length;
     const sales = groups.reduce((n, g) => n + g.txns.length, 0);
     const backfill = newsBackfillCount(inScope);
 
@@ -1726,9 +1826,10 @@
 
     el.newsBody.innerHTML = `
       ${newsStatsHtml(sales, groups, inScope)}
+      ${allHidden ? "" : newsFilterHtml(hidden, scoped.length)}
       ${backfill ? newsBackfillHtml(inScope, backfill) : ""}
       ${newsCadenceHtml(batches)}
-      ${newsTableHtml(groups, sales)}`;
+      ${newsTableHtml(groups, sales, hidden, scoped.length)}`;
 
     for (const row of el.newsBody.querySelectorAll("[data-newsid]")) {
       row.addEventListener("click", () => {
@@ -1778,6 +1879,24 @@
         ${flagged === 1 ? "its" : "their"} own recent median.</p>` : ""}</div>`;
   }
 
+  /** What the filters are doing to this feed, in the panel rather than left
+   *  to be inferred. Printed whenever a filter is active — including when it
+   *  hides nothing, because "409 of 409" is the answer to "is this everything?"
+   *  and silence is not. */
+  function newsFilterHtml(hidden, total) {
+    const n = activeFilterCount();
+    if (!n || !total) return "";
+    const filters = `${n} active filter${n === 1 ? "" : "s"}`;
+    return hidden
+      ? `<p class="news-filtered"><strong>${num.format(hidden)} of
+          ${num.format(total)}</strong> new ${total === 1 ? "sale" : "sales"} in this
+          window ${hidden === 1 ? "is" : "are"} hidden by your ${filters}. Clear them
+          in Filters to see the rest.</p>`
+      : `<p class="news-filtered">All ${num.format(total)}
+          new ${total === 1 ? "sale" : "sales"} in this window match your
+          ${filters}.</p>`;
+  }
+
   /** Coverage, stated as coverage. A watchlist addition backfills years of
    *  history in one batch; calling that "new" would read as a market event,
    *  so it is counted separately and named for what it is. */
@@ -1815,7 +1934,9 @@
       ${inScope.length === 1 ? "this refresh" : "these refreshes"} — history for
       ${named || "newly watched areas"}, added when the area joined the watchlist.
       That is new coverage, not new market activity, so it is kept out of the
-      figures above.</p>`;
+      figures above.${activeFilterCount() ? " It comes from the refresh totals "
+        + "rather than the itemised sales, so your filters do not narrow it."
+        : ""}</p>`;
   }
 
   /** Fresh sales per refresh, so the cadence is visible and a quiet week
@@ -1837,8 +1958,15 @@
       <div class="news-bars">${bars}</div></div>`;
   }
 
-  function newsTableHtml(groups, sales) {
+  function newsTableHtml(groups, sales, hidden = 0, total = 0) {
     if (!groups.length) {
+      // A filtered-out feed and a quiet refresh look identical on screen and
+      // have opposite meanings, so the empty state says which one this is.
+      if (hidden && hidden === total) {
+        return `<p class="p-empty">All ${num.format(total)}
+          new ${total === 1 ? "sale" : "sales"} in this window are hidden by your
+          filters. Widen the period or clear a filter to see them.</p>`;
+      }
       return `<p class="p-empty">No new ${state.newsSource === "HDB" ? "HDB "
         : state.newsSource === "URA" ? "private " : ""}sales in this window.
         ${state.newsRange === "latest"
@@ -2798,9 +2926,14 @@
     if (el.leaseFh) {
       el.leaseFh.hidden = noLease === 0;
       el.leaseFh.textContent = `+${noLease} freehold`;
+      // Three kinds of property land here: freehold, a lease measured in
+      // centuries (PERPETUAL_YEARS), and one whose tenure the source never
+      // states. The tooltip names all three rather than calling them all
+      // freehold, which the chip's own short label has to.
       el.leaseFh.title =
-        `${noLease} freehold propert${noLease === 1 ? "y is" : "ies are"} not on this `
-        + "scale — they have no lease to run down, and pass any minimum";
+        `${noLease} propert${noLease === 1 ? "y is" : "ies are"} not on this scale `
+        + "— freehold, a lease measured in centuries, or a tenure the source "
+        + "doesn't state. All of them pass any minimum";
     }
 
     const peak = Math.max(...counts);
@@ -2810,7 +2943,11 @@
       return;
     }
 
+    // Floor the gutter so a wide band count can never invert the bar: the
+    // perpetuity fix above removes the known cause, but an attribute that
+    // throws in the console is not worth leaving one datum away from.
     const w = 100 / bars;
+    const gutter = Math.min(0.7, w / 4);
     el.leaseHist.innerHTML =
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
       counts.map((n, i) => {
@@ -2819,7 +2956,7 @@
         // A bar is "kept" when its whole bucket clears the minimum.
         const kept = lo + LEASE_BUCKET > state.minLease;
         return n === 0 ? "" : `<rect class="lh-bar${kept ? "" : " is-out"}"
-          x="${(i * w + 0.35).toFixed(2)}" width="${(w - 0.7).toFixed(2)}"
+          x="${(i * w + gutter / 2).toFixed(2)}" width="${(w - gutter).toFixed(2)}"
           y="${(100 - h).toFixed(2)}" height="${h.toFixed(2)}"
           data-min="${lo}"><title>${lo}–${lo + LEASE_BUCKET - 1} years: ${n} propert${
             n === 1 ? "y" : "ies"}</title></rect>`;
@@ -2829,7 +2966,7 @@
     el.leaseHist.setAttribute("aria-label",
       `Lease remaining across ${total} propert${total === 1 ? "y" : "ies"}, `
       + `${LEASE_BUCKET}-year bands from 0 to ${max}`
-      + (noLease ? `, plus ${noLease} freehold or unknown` : ""));
+      + (noLease ? `, plus ${noLease} freehold, perpetual or unstated` : ""));
 
     // Clicking a bar sets the minimum to that band — the histogram is the
     // thing you're aiming at, so let it be the target.
@@ -2877,6 +3014,11 @@
     // other two. Every view that reads the filters must be refreshed here —
     // this list has been the source of the same bug twice already.
     if (state.schoolPicks.length) renderSchoolPanel();
+    // The updates feed is scoped by the filters too, as of §13.10's revision —
+    // it was deliberately outside this list when it answered "what arrived"
+    // alone. Only worth rendering while it is open; the badge is unfiltered
+    // and needs no refresh.
+    if (state.newsOpen) renderNews();
   }
 
   const filtersOpen = () => getComputedStyle(el.moreFilters).display !== "none";

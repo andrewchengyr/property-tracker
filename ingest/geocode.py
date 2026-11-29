@@ -17,6 +17,8 @@ from typing import Any, Protocol
 
 import requests
 
+from .http import json_body
+
 log = logging.getLogger(__name__)
 
 TOKEN_URL = "https://www.onemap.gov.sg/api/auth/post/getToken"
@@ -116,7 +118,7 @@ class OneMapClient:
                     continue
                 break
             r.raise_for_status()
-            payload = r.json()
+            payload = json_body(r)
             break
 
         if payload is None:
@@ -153,7 +155,7 @@ class OneMapClient:
             timeout=TIMEOUT,
         )
         r.raise_for_status()
-        return best_latlng(r.json(), address)
+        return best_latlng(json_body(r), address)
 
 
 def best_latlng(payload: dict[str, Any], query: str = "") -> tuple[float, float] | None:

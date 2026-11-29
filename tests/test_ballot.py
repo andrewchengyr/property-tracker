@@ -193,6 +193,8 @@ class _FakeResponse:
     double that omits them hides a real AttributeError behind a passing test."""
     def __init__(self, text):
         self.text = text
+        # `fetch` decodes the bytes itself now, so the double must carry them.
+        self.content = text.encode("utf-8")
         self.status_code = 200
         self.headers = {"content-type": "text/html"}
     def raise_for_status(self): pass

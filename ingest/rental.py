@@ -25,6 +25,7 @@ from typing import Any, Iterable
 import requests
 
 from . import datagov
+from .http import json_body
 from .models import SOURCE_HDB, SOURCE_URA
 from .ura import DATA_URL, USER_AGENT, URAClient
 
@@ -89,7 +90,7 @@ def fetch_hdb(town: str, session: requests.Session | None = None) -> list[dict[s
             },
             session=session,
         )
-        payload = r.json()
+        payload = json_body(r)
         result = payload.get("result") or {}
         page = result.get("records") or []
         records.extend(page)
@@ -159,7 +160,7 @@ def fetch_ura(client: URAClient | None = None) -> list[dict[str, Any]]:
         timeout=TIMEOUT,
     )
     r.raise_for_status()
-    payload = r.json()
+    payload = json_body(r)
     if payload.get("Status") != "Success":
         raise RuntimeError(f"{URA_SERVICE} rejected: {payload.get('Message', payload)!r}")
     result = payload.get("Result") or []
