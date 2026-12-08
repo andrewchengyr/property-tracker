@@ -115,6 +115,7 @@ conversationally.
 | — | Feed scoped by filters | — | Reverses §13.10; hidden count + empty state state the cause |
 | — | Encoding repair | — | `ingest/http.py`; archive rewritten in place; §5.20 |
 | — | Lease scale fixed | — | Perpetuity sentinels off the countdown; §6.2 |
+| — | Storey filter | — | Floor bounds over banded data; overlap rule; §5.21 |
 
 ---
 
@@ -611,6 +612,45 @@ Two consequences worth knowing:
   otherwise miss `VERDÉ JOO CHIAT`. Both sides are NFD-folded, which covers
   whatever URA sends next rather than just this one.
 
+### 5.21 Neither source publishes a floor — and the two band differently
+
+Nothing in either dataset says what storey a unit is on. Both publish a *band*,
+and §5.13's lesson repeats almost exactly: the two spell it differently **and
+cut it at different widths**.
+
+| Source | Spelling | Band width | Distinct values | Range |
+|---|---|---|---|---|
+| HDB | `04 TO 06` | 3 floors | 17 | 1–51 |
+| URA | `06-10` | 5 floors | 8 | 1–40 |
+
+25 distinct strings across 26,167 transactions, every row populated, none
+missing. A filter that compared the strings would have worked on one source and
+silently ignored the other, so `storeyBand()` parses both to `[lo, hi]` once and
+every read goes through it — the same single-chokepoint rule `lease()` follows
+(§6.2).
+
+**The band is matched by overlap, not containment, and that is a decision.**
+Ask for the 7th floor and up:
+
+| Rule | Transactions kept (1Y) | What it does to URA's `06-10` |
+|---|---|---|
+| Overlap | 2,795 | kept |
+| Containment | 2,255 | dropped — all 540 of them |
+
+Containment loses 19% of the result, and every lost row is private: 5-floor
+bands almost never line up with a round minimum, so the honest-looking strict
+rule silently deletes a whole band of mostly-qualifying sales. Overlap keeps
+them and overstates by at most four floors.
+
+This is deliberately *not* the rule the size bound uses, where a row with no
+area is excluded rather than passed. The two cases are not alike: a missing
+area is **no** information, a band is **partial** information. The exact band
+stays printed in the panel and the transaction tables, so the coarse filter
+never costs you the underlying fact — the same contract `MODEL_GROUPS` signs
+(§7). A row with no band at all would be excluded like a missing area; nothing
+in either dataset hits that today, but rent points do, which is why the control
+is disabled in rent mode rather than quietly dropping every rent figure (§13.7).
+
 ---
 
 ## 6. Colour decisions (all measured)
@@ -745,10 +785,19 @@ a tenure the source never states.
 
 ## 7. Frontend behaviour worth not breaking
 
-- **Filters.** Type, model and lease are *property*-level; period, size and
-  price are *transaction*-level (a property vanishes only when none of its
+- **Filters.** Type, model and lease are *property*-level; period, size, price
+  and storey are *transaction*-level (a property vanishes only when none of its
   transactions qualify). Empty means unbounded — `0` is a real bound, so
-  `Number(v) || null` would be wrong.
+  `Number(v) || null` would be wrong. Storey is matched against a *band*, by
+  overlap; §5.21 explains why, and the control says so on screen.
+- **The transaction-level bounds live in one list, `VALUE_FILTERS`.** Three
+  loops and a fourth hand-written assignment used to repeat the same
+  four-element literal — read them, reset them, disable them in rent mode, wire
+  their listeners. Adding storey meant touching all four, and a missed one
+  gives a filter that cannot be reset, or is never read, or stays live in rent
+  mode where its field does not exist. That is this codebase's signature bug
+  (§5, §7, §12.3 all record a version of it), so the list is now the single
+  place a bound is declared.
 - **The map opens on 1Y (`DEFAULT_PERIOD`), and Reset returns there**, not to
   the full range — "reset" means "as I found it". `defaultStartIdx()` falls
   back to the full range when the history is shorter than the preset, so a
@@ -1158,13 +1207,21 @@ table has no Contracts column at all — an empty column invites the reader to
 assume a count. Calling URA's twelve quarters "12 transactions" was wrong in
 the first cut of the yield card and would have been wrong again here.
 
-### 13.7 Size and price are disabled, not ignored
+### 13.7 Size, price and storey are disabled, not ignored
 
-A rent point has a date and a psf and nothing else. Applying a price or size
-bound to it would reject every row for failing a test it has no field for, so
-in rent mode the four inputs are `disabled`, dimmed as a pair, and carry a note
-saying why. They also stop counting toward the filter badge — whatever is still
-typed into a disabled box is not narrowing anything.
+A rent point has a date, a psf and a count, and nothing else — no price, no
+floor area, no storey. Applying any of those bounds to it would reject every
+row for failing a test it has no field for, so in rent mode all six inputs are
+`disabled`, dimmed together, and carry a note saying why. They also stop
+counting toward the filter badge — whatever is still typed into a disabled box
+is not narrowing anything.
+
+The storey banding hint and the rent note share one full-width slot and swap:
+in rent mode there is no storey to band, so explaining the banding there would
+be noise. The hint sits in that slot rather than under its own inputs because
+the filter row is `align-items: flex-end` — a caption inside one block makes it
+taller than its siblings and lifts its inputs out of line with Size and
+Price.
 
 ### 13.8 `setBasis` is a filter path, so it ends at `refreshDetailViews()`
 

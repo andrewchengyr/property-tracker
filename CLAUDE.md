@@ -44,6 +44,17 @@ Add or remove properties by editing `config/watchlist.yaml` — no code changes.
 - **Rental coverage is partial and always will be** — ~18% of properties have
   no published rent. Yield shows an explicit reason, never a blank or a zero.
   §5.12.
+- **Neither source gives a floor — only a band, and they band differently.**
+  HDB cuts in threes (`04 TO 06`), URA in fives (`06-10`). The storey filter
+  matches by *overlap*, so "7th floor and up" keeps URA's `06-10`; containment
+  would drop 540 private sales out of 2,795 because 5-floor bands never line up
+  with a round minimum. This is deliberately not the size rule, where a missing
+  area is excluded — a band is partial information, a null is none. Parse with
+  `storeyBand()`, never by comparing the strings. §5.21.
+- **A new transaction-level bound goes in `VALUE_FILTERS`, nowhere else.**
+  That one list is read, reset, disabled in rent mode and wired from it. It
+  replaced the same four-element literal repeated in four places — the "applied
+  in one place and not another" bug this repo keeps re-shipping. §7.
 - **The two HDB datasets spell three shared fields differently** — streets,
   flat types (`5-ROOM` vs `5 ROOM`) and towns (`CENTRAL` vs `CENTRAL AREA`).
   Enumerate the distinct values on both sides before joining on any field; the

@@ -24,10 +24,12 @@
     filterCount: $("filterCount"), emptyNote: $("emptyNote"),
     minSqft: $("minSqft"), maxSqft: $("maxSqft"),
     minPrice: $("minPrice"), maxPrice: $("maxPrice"),
+    minStorey: $("minStorey"), maxStorey: $("maxStorey"),
     minLease: $("minLease"), leaseLabel: $("leaseLabel"), leaseFill: $("leaseFill"),
     leaseHist: $("leaseHist"), leaseFh: $("leaseFh"),
     modelChips: $("modelChips"), sourceChips: $("sourceChips"),
     basisChips: $("basisChips"), legendTitle: $("legendTitle"), valueNote: $("valueNote"),
+    storeyHint: $("storeyHint"),
     schoolsToggle: $("schoolsToggle"), legendSchool: $("legendSchool"),
     landToggle: $("landToggle"), legendLand: $("legendLand"), legendLu: $("legendLu"),
     compareToggle: $("compareToggle"), compareBar: $("compareBar"),
@@ -44,6 +46,21 @@
     newsRangeChips: $("newsRangeChips"), newsSourceChips: $("newsSourceChips"),
   };
 
+  /** The transaction-level value bounds, as one list of [state key, input].
+   *
+   *  Three separate loops used to repeat the same four-element literal — and
+   *  the state keys were spelled out a fourth time in `resetView`. Adding a
+   *  bound meant finding all four; miss one and you get a filter that can't be
+   *  reset, or isn't read, or stays live in rent mode where its field doesn't
+   *  exist. Exactly the "applied in one place and not another" failure this
+   *  codebase keeps repeating, so a new bound is now one line here. */
+  const VALUE_FILTERS = [
+    ["minSqft", el.minSqft], ["maxSqft", el.maxSqft],
+    ["minPrice", el.minPrice], ["maxPrice", el.maxPrice],
+    ["minStorey", el.minStorey], ["maxStorey", el.maxStorey],
+  ];
+  const VALUE_INPUTS = VALUE_FILTERS.map(([, input]) => input);
+
   const state = {
     properties: [], months: [], thresholds: [],
     // Which series every number on screen is read from: transacted sale
@@ -54,6 +71,9 @@
     source: "ALL", startIdx: 0, endIdx: 0,
     // null means unbounded — an empty box is "no limit", not zero.
     minSqft: null, maxSqft: null, minPrice: null, maxPrice: null,
+    // Floor bounds, read against a *band* rather than a storey — see
+    // `passesStorey`. Null is unbounded, like the others.
+    minStorey: null, maxStorey: null,
     minLease: 0, leaseMax: 99,
     // Empty set means "all models" — the same "unset = no bound" rule the
     // numeric filters use, rather than pre-selecting everything.
@@ -77,8 +97,8 @@
     slotOf: new Map(),
     // The updates feed. `news` null means "not loaded" — the control is
     // hidden outright when updates.json isn't there, the same way the school
-    // and land-use layers degrade. Its range and source are its own: this
-    // panel is deliberately not scoped by the global filters (§13.10).
+    // and land-use layers degrade. Its range and source chips are its own, but
+    // the panel *is* scoped by the global filters as of §13.10's revision.
     news: null, newsOpen: false, newsRange: "latest", newsSource: "ALL",
     newsExpanded: new Set(),
   };
@@ -524,9 +544,54 @@
 
   const rangeBounds = () => [state.months[state.startIdx], state.months[state.endIdx]];
 
-  /** Transactions surviving every transaction-level filter: period, size and
-   *  price. A property whose transactions are all excluded drops off the map,
-   *  which is what makes "5-room over 1,200 sqft under $1.2M" answerable. */
+  /** A storey band as `[lowest, highest]` floor, or null when the source
+   *  doesn't give one.
+   *
+   *  The two sources spell the same fact differently *and* at different
+   *  granularity: HDB publishes 3-floor bands as `04 TO 06`, URA 5-floor bands
+   *  as `06-10` (§5.13 again — enumerate both sides before trusting a shared
+   *  field). Parsed to numbers once, here, so no caller has to know which
+   *  spelling it is holding; a filter that compared the strings would have
+   *  worked on one source and silently ignored the other. */
+  function storeyBand(raw) {
+    if (!raw) return null;
+    const nums = String(raw).match(/\d+/g);
+    if (!nums) return null;
+    const lo = +nums[0];
+    const hi = nums.length > 1 ? +nums[1] : lo;
+    return lo <= hi ? [lo, hi] : [hi, lo];
+  }
+
+  /** Does a transaction's storey band fall inside the selected floor range?
+   *
+   *  Overlap, not containment, and the difference is not a detail. A band is
+   *  *partial* information; a missing floor area is *none*. Ask for the 7th
+   *  floor up and containment throws away URA's `06-10` — with it every
+   *  genuine 7th-to-10th floor private sale, because 5-floor bands almost
+   *  never line up with a round minimum. Overlap keeps that band and overstates
+   *  by at most four floors. For a shortlisting tool, hiding stock that does
+   *  qualify is the worse failure of the two, and the exact band stays printed
+   *  in the panel and the transaction tables — the coarse filter never costs
+   *  you the underlying fact, the same rule MODEL_GROUPS follows.
+   *
+   *  A row with no band at all is excluded, like a row with no area: there is
+   *  nothing to argue from either way. Nothing in either dataset hits this
+   *  today; rent points do, which is why the control is disabled in rent mode
+   *  rather than quietly dropping every rent figure. */
+  function passesStorey(raw) {
+    const { minStorey, maxStorey } = state;
+    if (minStorey == null && maxStorey == null) return true;
+    const band = storeyBand(raw);
+    if (!band) return false;
+    if (minStorey != null && band[1] < minStorey) return false;
+    if (maxStorey != null && band[0] > maxStorey) return false;
+    return true;
+  }
+
+  /** Transactions surviving every transaction-level filter: period, size,
+   *  price and storey. A property whose transactions are all excluded drops off
+   *  the map, which is what makes "5-room over 1,200 sqft above the 10th floor
+   *  under $1.2M" answerable. */
   function matchingTxns(prop) {
     const [from, to] = rangeBounds();
     const { minSqft, maxSqft, minPrice, maxPrice } = state;
@@ -549,6 +614,7 @@
         if (minSqft != null && t.area_sqft < minSqft) return false;
         if (maxSqft != null && t.area_sqft > maxSqft) return false;
       }
+      if (!passesStorey(t.storey)) return false;
       return true;
     });
   }
@@ -624,10 +690,7 @@
     // Size and price are disabled in rent mode, so whatever is still typed in
     // them is not narrowing anything and must not be counted as though it is.
     if (!isRent()) {
-      if (state.minSqft != null) n++;
-      if (state.maxSqft != null) n++;
-      if (state.minPrice != null) n++;
-      if (state.maxPrice != null) n++;
+      for (const [key] of VALUE_FILTERS) if (state[key] != null) n++;
     }
     if (state.minLease > 0) n++;
     if (state.models.size) n++;
@@ -1748,6 +1811,8 @@
         if (minSqft != null && t.sqft < minSqft) return false;
         if (maxSqft != null && t.sqft > maxSqft) return false;
       }
+      // The feed carries the band verbatim, so it reads exactly as on the map.
+      if (!passesStorey(t.storey)) return false;
     }
     return true;
   }
@@ -2887,10 +2952,7 @@
   }
 
   function readValueFilters() {
-    state.minSqft = numOrNull(el.minSqft);
-    state.maxSqft = numOrNull(el.maxSqft);
-    state.minPrice = numOrNull(el.minPrice);
-    state.maxPrice = numOrNull(el.maxPrice);
+    for (const [key, input] of VALUE_FILTERS) state[key] = numOrNull(input);
     applyFilters();
   }
 
@@ -3178,19 +3240,23 @@
     refreshDetailViews();
   }
 
-  /** Size and price describe a sale. A rent point has neither field, so in
-   *  rent mode the inputs are disabled and told why rather than left live and
-   *  quietly ignored — an input that accepts a number and changes nothing is
-   *  worse than one that is visibly off. */
+  /** Size, price and storey all describe a sale. A rent point carries none of
+   *  the three — it is a date, a psf and a count — so in rent mode the inputs
+   *  are disabled and told why rather than left live and quietly ignored: an
+   *  input that accepts a number and changes nothing is worse than one that is
+   *  visibly off. */
   function syncValueFilters() {
     const off = isRent();
-    for (const input of [el.minSqft, el.maxSqft, el.minPrice, el.maxPrice]) {
+    for (const input of VALUE_INPUTS) {
       input.disabled = off;
     }
     for (const node of document.querySelectorAll(".filter--value")) {
       node.classList.toggle("is-off", off);
     }
     if (el.valueNote) el.valueNote.hidden = !off;
+    // The two notes share one slot and are mutually exclusive: banding only
+    // matters while storey is something you can filter on.
+    if (el.storeyHint) el.storeyHint.hidden = off;
   }
 
   function resetView() {
@@ -3198,11 +3264,11 @@
     // range. "Reset" means "as I found it".
     state.startIdx = defaultStartIdx();
     state.endIdx = state.months.length - 1;
-    state.minSqft = state.maxSqft = state.minPrice = state.maxPrice = null;
     state.minLease = 0;
     state.models.clear();
     syncModelChips();
-    for (const input of [el.minSqft, el.maxSqft, el.minPrice, el.maxPrice]) {
+    for (const [key, input] of VALUE_FILTERS) {
+      state[key] = null;
       input.value = "";
     }
     el.minLease.value = "0";
@@ -3305,7 +3371,7 @@
 
     el.rangeStart.addEventListener("input", onRangeInput);
     el.rangeEnd.addEventListener("input", onRangeInput);
-    for (const input of [el.minSqft, el.maxSqft, el.minPrice, el.maxPrice]) {
+    for (const input of VALUE_INPUTS) {
       input.addEventListener("input", readValueFilters);
     }
     el.minLease.addEventListener("input", onLeaseInput);

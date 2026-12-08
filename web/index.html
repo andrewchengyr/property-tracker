@@ -12,7 +12,7 @@
 <!-- Bump ?v= whenever app.js or style.css changes. Without it a browser (or a
      Pages CDN edge) can serve a stale script against fresh markup, which fails
      in confusing ways rather than cleanly. -->
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 
@@ -114,8 +114,8 @@
     </div>
   </div>
 
-  <!-- Size and price narrow the transactions themselves; lease remaining is a
-       property of the building, so it hides whole properties. -->
+  <!-- Size, price and storey narrow the transactions themselves; lease
+       remaining is a property of the building, so it hides whole properties. -->
   <div class="filters filters--more" id="moreFilters">
     <div class="filter filter--model">
       <span class="filter-label" id="modelLabel">Model</span>
@@ -146,11 +146,39 @@
       </div>
     </div>
 
-    <!-- Rent points carry no price and no floor area, so these two filters
-         have nothing to act on in rent mode. Disabled and explained rather
-         than left live and silently ignored. -->
+    <!-- Neither source publishes an exact floor: HDB bands storeys in threes
+         (`04 TO 06`), URA in fives (`06-10`). The hint states both the
+         granularity and the overlap rule, because "10th floor and up" quietly
+         meaning "a band that reaches the 10th floor" is the kind of thing a
+         filter should say out loud rather than leave you to infer. -->
+    <div class="filter filter--value">
+      <span class="filter-label">Storey <span class="filter-unit">floor</span></span>
+      <div class="pair">
+        <input type="number" id="minStorey" class="num-input" min="1" max="99" step="1"
+               placeholder="Any" inputmode="numeric" aria-label="Lowest storey"
+               aria-describedby="storeyHint">
+        <span class="pair-dash" aria-hidden="true">–</span>
+        <input type="number" id="maxStorey" class="num-input" min="1" max="99" step="1"
+               placeholder="Any" inputmode="numeric" aria-label="Highest storey"
+               aria-describedby="storeyHint">
+      </div>
+    </div>
+
+    <!-- In the shared full-width note slot rather than inside the Storey
+         block: the row is `align-items: flex-end`, so a caption under one
+         pair makes that block taller than its siblings and lifts its inputs
+         out of line with Size and Price. Swapped for the rent-mode note
+         below, which supersedes it — in rent mode there is no storey to band. -->
+    <p class="filter-note" id="storeyHint">
+      Storey is banded by source — 3 floors (HDB), 5 (private). A band is kept
+      when any part of it falls in range.
+    </p>
+
+    <!-- Rent points carry no price, no floor area and no storey, so these
+         three filters have nothing to act on in rent mode. Disabled and
+         explained rather than left live and silently ignored. -->
     <p class="filter-note" id="valueNote" hidden>
-      Size and price describe a sale, so they don't apply to rent data.
+      Size, price and storey describe a sale, so they don't apply to rent data.
     </p>
 
     <div class="filter filter--lease">
@@ -266,6 +294,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>
